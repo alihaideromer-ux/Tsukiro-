@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tsukiro</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2732%27%20r%3D%2732%27%20fill%3D%27%2317171a%27/%3E%3Cmask%20id%3D%27m%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20fill%3D%27%23fff%27/%3E%3Ccircle%20cx%3D%2739%27%20cy%3D%2725%27%20r%3D%2718%27%20fill%3D%27%23000%27/%3E%3C/mask%3E%3Ccircle%20cx%3D%2730%27%20cy%3D%2734%27%20r%3D%2721%27%20fill%3D%27%23fff%27%20mask%3D%27url%28%23m%29%27/%3E%3Cpath%20fill%3D%27%23fff%27%20d%3D%27M42%2013Q44%2023%2054%2025Q44%2027%2042%2037Q40%2027%2030%2025Q40%2023%2042%2013Z%27/%3E%3C/svg%3E">
+<meta name="claude:search" content="A mobile anime app demo with a shared-element transition. Tap a poster and it glides into the detail page while the page fades in; press back and it flies home. Dark UI with poster rows, tabs and a bottom nav. Similar to Material container transform or iOS hero animation.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Changelog
+  v33: swipe left or right to switch tabs on the title page.
+  v32: episode thumbnails now cross-fade in from a skeleton.
+  v31: fixed the thin line above the second row in More like this.
+  v30: redesigned the Details tab on the title page.
+  v29: accent colour changed from red to white. (logged under maliumer55@gmail.com)
+  v28: title page tabs now slide and fade between each other, with a moving underline. (logged under maliumer55@gmail.com)
+  v27: chips, tabs, description, info, cast, episodes and the Explore grid now cascade in. (logged under maliumer55@gmail.com)
+  v26: smoother landing: the flying poster stays sharp and hands over to the real one without a gap. (logged under maliumer55@gmail.com)
+  v25: title art now blurs in as its skeleton blurs out. (logged under maliumer55@gmail.com)
+  v24: the title art skeleton uses TMDB’s art size and the space is reserved, so nothing below moves; genres are fetched ahead. (logged under maliumer55@gmail.com)
+  v23: rounded corners no longer snap after a flight; the grid no longer shows through title-to-title transitions. (logged under maliumer55@gmail.com)
+  v22: More like this shows skeleton cards while loading, then cross-fades to the posters. (logged under maliumer55@gmail.com)
+  v21: each home section can choose its provider: Auto, AniList, Kitsu or TMDB. (logged under maliumer55@gmail.com)
+  v20: posters no longer change shape after landing; home, grid and title page posters are all 2:3. (logged under maliumer55@gmail.com)
+  v19: Back after More like this now returns to the previous title, at the same scroll spot, with the poster flying back to its card. (logged under maliumer55@gmail.com)
+  v18: tapping a More like this card now flies its poster into the title page while the new details fade in. (logged under maliumer55@gmail.com)
+  v17: edit panel (pencil button in the header) to rename, reorder, add and delete home sections and set sort, status, format, genre, year and popularity filters; saved on this device. The decorative Airing/Popular/Loved tabs were removed. (logged under ali84umer@gmail.com)
+  v16: hero now waits for the TMDB backdrop instead of flashing the fallback first; the fallback shows only if TMDB has no backdrop or fails. (logged under ali84umer@gmail.com)
+  v15: fixed the alternate (romaji) title running off the screen on the title page; it now wraps to 2 lines. (logged under ali84umer@gmail.com)
+  v14: cast redesigned as cards: names beside their pictures, character role, 16 entries with Show all / Show less. (logged under ali84umer@gmail.com)
+  v13: Details tab has a Cast section with two pictures per row: the character on the left and the actor who played them on the right. (logged under ali84umer@gmail.com)
+  v12: side margins for Details info and TMDB credit; solid bottom nav so text no longer shows through. (logged under alirajpoot7438@gmail.com)
+  v11: fixed Details info being blank (function name clash). (logged under alirajpoot7438@gmail.com)
+  v10: swipeable TMDB backdrops with dots below the title block; fuller Details tab (AniList, Kitsu, TMDB, ani.zip). (logged under alirajpoot7438@gmail.com)
+  v09: version button in the header opens an in-app changelog with the editing account. (logged under alirajpoot7438@gmail.com)
+  v08: title art and backdrops from TMDB (ani.zip art is the fallback for title art). (logged under alirajpoot7438@gmail.com)
+  v07: bottom nav pinned to the screen so it stays visible on every page.
+  v06: bottom nav has icons and every item opens a screen (Manga, Explore search, Schedule, Library).
+  v05: title page has Details, Episodes and More like this tabs, and keeps the bottom nav bar.
+  v04: app logo (crescent moon and four-point star) in the header and as the tab icon.
+  v03: title art (logo) on the detail page from ani.zip, sized by its shape; text title if there is none.
+  v02: long titles limited. Cards stay 92px with one line and an ellipsis; detail title max 2 lines, alternate title 1 line.
+  v01: renamed to Tsukiro. Live anime data from AniList with Kitsu fallback; built-in demo titles if both fail.
+  v-ease: far-card open transition made smooth. Gentler easing, flight time scales with distance, detail content synced to flight. (logged under ali84umer@gmail.com)
+  v-compositor: far-card jank fixed. Poster flight, fades and detail entrance now run on the compositor via Web Animations, and shimmer is paused during flight. (logged under ali84umer@gmail.com)
+-->
+<style>
+:root{color-scheme:dark;--bg:#050505;--fg:#f4f4f5;--mut:#8b8b93;--chip:#17171a;--line:#2a2a30;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+#app{position:relative;max-width:430px;height:100%;margin:0 auto;overflow:hidden}
+#home{position:absolute;inset:0;overflow-y:auto;padding:12px 0 84px;will-change:opacity;transform:translateZ(0)}
+header{display:flex;align-items:center;gap:10px;padding:0 14px 8px;font-weight:700;font-size:18px}
+.av{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#ec4899)}
+h2{margin:18px 14px 10px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.tabs{display:flex;background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:2px;font-size:11px;font-weight:500;color:var(--mut)}
+.tabs span{padding:3px 8px;border-radius:6px}.tabs .on{background:#fff;color:#000}
+.skov{position:absolute;inset:0;display:flex;gap:10px;padding:0 14px;background:var(--bg);overflow:hidden;pointer-events:none;transition:opacity .5s ease}
+#home.hold .row>.card{visibility:hidden}
+#home.lock .row{overflow-x:hidden}
+.skov .card{background:var(--bg);transition:opacity .65s ease}
+.row{position:relative;display:flex;gap:10px;overflow-x:auto;padding:0 14px;scrollbar-width:none}
+.card{flex:0 0 92px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.poster{width:92px;height:138px;border-radius:8px;background:var(--g)}
+.card b{display:block;margin-top:6px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card i{font-style:normal;font-size:10px;color:var(--mut)}
+nav{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-around;padding:10px 0 12px;background:rgba(10,10,12,.92);border-top:1px solid var(--line);font-size:10px;color:var(--mut);z-index:5}
+nav .on{color:#fff;font-weight:700}
+#detail{position:absolute;inset:0;background:var(--bg);overflow-y:auto;opacity:0;pointer-events:none;will-change:opacity;transform:translateZ(0);z-index:10}
+.hero{will-change:transform;transform-origin:50% 0;height:42vh;min-height:260px;background:var(--hg);position:relative}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,var(--bg))}
+#dt{position:relative;width:100%;margin:0 0 2px;font-size:20px;line-height:1.2;font-weight:800;color:#fff;text-shadow:0 2px 10px #000}
+.back{position:absolute;z-index:2;top:14px;left:14px;width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.5);border:0;color:#fff;font-size:18px;cursor:pointer}
+.body{display:flex;gap:12px;padding:0 14px;margin-top:-30px;position:relative;z-index:1}
+#dposter{flex:0 0 120px;height:180px;margin-top:-50px;border-radius:8px;background:var(--g)}
+.meta{flex:1 1 0;min-width:0;margin-top:-44px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;font-size:11px}
+.meta span,.g span{border:1px solid var(--line);background:var(--chip);border-radius:6px;padding:4px 8px}
+.meta p{margin:4px 0 0;color:var(--mut);font-size:12px;line-height:1.45;width:100%}
+.g{display:flex;gap:6px;padding:12px 14px;font-size:11px}
+.watch{margin:6px 14px 24px;background:#fff;color:#000;border-radius:10px;padding:13px;text-align:center;font-weight:700;font-size:14px}
+#reload,#edit{margin-left:auto;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--chip);color:var(--fg);font-size:17px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#edit{margin-left:0;font-size:15px}
+#reload.spin{animation:rot .9s linear infinite;pointer-events:none}@keyframes rot{to{transform:rotate(360deg)}}
+#dt,.meta,.g,.watch,#back,#dposter{will-change:transform,opacity}
+#detail.loading :is(.meta span,.meta p,.g span,.watch){background-color:#15151a;background-image:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.06) 50%,transparent 70%);background-size:300% 100%;animation:sh 1.2s linear infinite;color:transparent;text-shadow:none;border-color:transparent;border-radius:6px}
+#detail.loading #dt{color:transparent;text-shadow:none}
+#dt::before{content:"";position:absolute;left:0;right:35%;top:2px;bottom:2px;border-radius:6px;background:#15151a linear-gradient(100deg,transparent 30%,rgba(255,255,255,.06) 50%,transparent 70%) 0 0/300% 100%;opacity:0;transition:opacity .5s ease .05s}
+#detail.loading #dt::before{opacity:1;animation:sh 1.2s linear infinite}
+#detail #dt{transition-property:color,text-shadow}
+#dt,.meta span,.meta p,.g span,.watch{transition:background-color .5s ease,color .5s ease,border-color .5s ease}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#15151a 30%,#202027 50%,#15151a 70%);background-size:300% 100%;opacity:0;transition:opacity .5s ease}
+#detail.loading .hero::before{opacity:1;animation:sh 1.2s linear infinite}
+#detail.instant :is(#dt,.meta span,.meta p,.g span,.watch),#detail.instant .hero::before,#detail.instant #dt::before{transition:none!important}
+#dt{transition-delay:.05s}.meta span:nth-child(1){transition-delay:.1s}.meta span:nth-child(2){transition-delay:.13s}.meta span:nth-child(3){transition-delay:.16s}.meta span:nth-child(4){transition-delay:.19s}.meta span:nth-child(5){transition-delay:.22s}.meta p{transition-delay:.2s}.g span{transition-delay:.26s}.watch{transition-delay:.32s}
+
+.sk{pointer-events:none}.sk b,.sk i{display:block;height:9px;border-radius:4px;margin-top:8px}.sk b{width:85%}.sk i{width:55%;height:8px}
+.sk .poster,.sk b,.sk i{background:linear-gradient(100deg,#141418 30%,#26262e 50%,#141418 70%);background-size:300% 100%;animation:sh 1.2s linear infinite}
+@keyframes sh{from{background-position:100% 0}to{background-position:0 0}}
+.fresh{animation:fi .5s cubic-bezier(.4,0,.2,1) both}@keyframes fi{from{opacity:.15}}
+#detail.flying,#detail.flying *,#detail.flying *::before,#detail.flying *::after{animation-play-state:paused!important}
+.fly{position:absolute;z-index:20;border-radius:8px;background:var(--g);pointer-events:none;transform-origin:0 0;will-change:transform}
+.meta p#ds{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.card{min-width:0;max-width:92px}
+#dt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.meta p:has(#alt){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;min-width:0}
+#detail #dt.art{display:block;color:inherit;text-shadow:none}
+#dt img{display:block;max-width:100%;height:auto;filter:drop-shadow(0 2px 6px #000)}#detail.loading #dt img{visibility:hidden}
+.logo{width:32px;height:32px;flex:none}
+nav{z-index:11}#detail{padding-bottom:64px;box-sizing:border-box}
+.dtabs{display:flex;margin:0 14px;border-bottom:1px solid var(--line)}
+.dtabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--mut);font:600 12px inherit;font-family:inherit;padding:10px 0;cursor:pointer}
+.dtabs button[aria-selected=true]{color:var(--fg);border-bottom-color:#fff}
+.pane{padding:12px 0 24px;transition:opacity .4s}#detail.loading .pane{opacity:0}
+#ds{margin:0 14px;color:var(--mut);font-size:12px;line-height:1.55}.g{flex-wrap:wrap}
+.ep{display:flex;gap:10px;padding:6px 14px;align-items:center;font-size:12px}
+.ep .th{flex:0 0 104px;height:58px;border-radius:6px;background:var(--chip);overflow:hidden}
+.ep .th.wait{background:linear-gradient(100deg,#141418 30%,#26262e 50%,#141418 70%);background-size:300% 100%;animation:sh 1.2s linear infinite}
+.ep .th img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s ease}.ep .th img.on{opacity:1}
+.ep small{display:block;color:var(--mut);margin-top:3px}
+#like{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 10px;padding:12px 14px 24px}
+.sim{cursor:pointer;min-width:0}.sim .poster{width:100%;height:auto;aspect-ratio:2/3}.sim b{display:block;margin-top:6px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note{padding:0 14px;color:var(--mut);font-size:12px}
+nav{justify-content:stretch;padding:6px 0 8px}
+nav span{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav .on svg{stroke:#fff}
+#page{position:absolute;inset:0;z-index:4;background:var(--bg);overflow-y:auto;padding:14px 14px 84px}
+#page h3{margin:0 0 12px;font-size:18px}
+#page input{width:100%;box-sizing:border-box;margin-bottom:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--chip);color:var(--fg);font-size:16px}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 10px}
+#grid .card{max-width:none}#grid .poster{width:100%;height:auto;aspect-ratio:2/3}
+nav{position:fixed;left:0;right:0;bottom:0;max-width:430px;margin:0 auto;z-index:30;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+#home,#page{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}#detail{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+#ver{background:var(--chip);color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-family:inherit;font-size:11px;font-weight:500;cursor:pointer}
+#log{width:min(360px,calc(100% - 32px));max-height:75%;box-sizing:border-box;background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:16px;font-size:12px;line-height:1.45;overflow:auto}
+#log::backdrop{background:#000b}
+#log h3{margin:0 0 4px;font-size:15px}#log li{margin:10px 0}#log ul{padding-left:16px}#log small{display:block;color:var(--mut)}
+#log button{width:100%;padding:8px;border:0;border-radius:8px;background:#fff;color:#000;font-weight:600}
+.hero{touch-action:pan-y}#detail{touch-action:pan-y}
+#dots{display:flex;justify-content:center;min-height:20px}#dots button{width:20px;height:20px;padding:0;border:0;background:none;cursor:pointer}
+#dots button::after{content:"";display:block;margin:auto;width:6px;height:6px;border-radius:50%;background:var(--line)}
+#dots button[aria-current="true"]::after{background:var(--fg)}
+#info{padding:0 14px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}#info h4{margin:24px 0 10px;font-size:15px;font-weight:700}#info p{margin:0}
+#info .scores{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}#info .scores>div{padding:10px 12px;background:var(--chip);border:1px solid var(--line);border-radius:14px}
+#info .scores b{display:block;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}#info .scores em{font-style:normal;font-size:11px;font-weight:500;color:var(--mut);margin-left:2px}#info small{display:block;color:var(--mut);font-size:11px}
+#info .scores i{display:block;height:3px;margin-top:8px;border-radius:2px;background:var(--line);overflow:hidden}#info .scores u{display:block;height:100%;background:var(--fg)}#info .fans{margin-top:8px;color:var(--mut)}
+#info .pairs{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;align-items:start}#info .pairs>div{min-width:0}#info .pairs .w{grid-column:1/-1}#info .pairs b{display:block;font-weight:600;font-size:13px;line-height:1.4}
+#info .tags,#info .links{display:flex;flex-wrap:wrap;gap:6px}#info .tags span{padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:11px}#info a{color:inherit;text-decoration:none;padding:8px 14px;background:var(--chip);border:1px solid var(--line);border-radius:999px;font-weight:600}
+#ds.c{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}#dsm{margin:4px 14px 0;padding:6px 0;background:none;border:0;color:var(--fg);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+#info .cast{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}#info .cast.c li:nth-child(n+7){display:none}
+#info .cast li{display:flex;align-items:center;gap:10px;padding:8px;background:var(--chip);border:1px solid var(--line);border-radius:14px}
+#info .cast img,#info .cast i{flex:0 0 52px;width:52px;height:72px;border-radius:9px;object-fit:cover;background:#0c0c0e;box-sizing:border-box}#info .cast i{display:flex;align-items:center;justify-content:center;font-style:normal;color:var(--mut);font-size:18px}
+#info .cast span{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}#info .cast .r{text-align:right;align-items:flex-end}#info .cast b{font-weight:600;font-size:13px;line-height:1.25}#info .cast small{color:var(--mut);font-size:11px}
+#info .cast .l{padding-right:8px;border-right:1px solid var(--line)}#info .cast .r{padding-left:2px}
+#info .more{display:block;width:100%;margin-top:10px;padding:10px;background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+nav{background:var(--bg)}
+#sec-edit{width:min(380px,calc(100% - 24px));max-height:82%;box-sizing:border-box;background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:16px;font-size:12px;line-height:1.45;overflow:auto}
+#sec-edit::backdrop{background:#000b}
+#sec-edit h3{margin:0 0 2px;font-size:15px}#sec-edit small{color:var(--mut)}
+#sec-edit details{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px}
+#sec-edit summary{padding:11px 0;font-weight:600;font-size:13px;cursor:pointer}
+#sec-edit .fl{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-bottom:10px}
+#sec-edit label{display:flex;flex-direction:column;gap:3px;color:var(--mut);font-size:11px;min-width:0}
+#sec-edit label.w{grid-column:1/-1}
+#sec-edit input,#sec-edit select{width:100%;box-sizing:border-box;padding:8px;background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px}
+#sec-edit .ac{grid-column:1/-1;display:flex;gap:6px}
+#sec-edit button{padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--chip);color:var(--fg);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+#sec-edit .ac button[data-a=del]{margin-left:auto;color:#ff6b78}
+#sec-edit .tl{display:flex;gap:8px;margin-top:10px}#sec-edit .tl button{flex:1}
+#sec-edit .ft{display:flex;gap:8px;margin-top:14px;position:sticky;bottom:-16px;background:var(--chip);padding:10px 0 16px;margin-bottom:-16px}
+#sec-edit .ft button{flex:1;padding:10px}#sec-edit .ft .pr{background:#fff;color:#000;border:0}
+#sec-edit .warn{color:#fbbf24;margin:8px 0 0}
+#p2{position:relative}
+.skgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 10px;padding:12px 14px 24px}
+.skgrid .sk b{height:9px;margin:9px 0 2px}
+#like .sim b{height:14px;line-height:14px}
+.skgrid.over{position:absolute;top:0;left:0;right:0;pointer-events:none}.over .sk{background:var(--bg);transition:opacity .65s ease}
+#detail #dt.box{display:flex;align-items:flex-end}
+#dt b{font-weight:inherit;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-width:0}
+#detail #dt.box::before{top:auto;bottom:0;right:auto;width:var(--w);height:var(--h)}
+#detail #dt.wait{color:transparent;text-shadow:none}
+#detail #dt::before{transition:opacity .6s ease,filter .6s ease}
+#detail #dt.wait::before{opacity:1;animation:sh 1.2s linear infinite}
+#detail:not(.loading) #dt.art::before{opacity:0;filter:blur(12px)}
+#detail:not(.loading) #dt.reveal img{animation:unblur .6s ease both}
+@keyframes unblur{from{opacity:0;filter:blur(14px) drop-shadow(0 2px 6px #000)}to{opacity:1;filter:blur(0) drop-shadow(0 2px 6px #000)}}
+.dtabs{position:relative}
+.dtabs button[aria-selected=true]{border-bottom-color:transparent}
+.dtabs::after{content:"";position:absolute;left:0;bottom:-1px;width:33.333%;height:2px;background:#fff;transform:translateX(calc(var(--i,0)*100%));transition:transform .35s cubic-bezier(.3,0,.2,1)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="home">
+    <header><svg class='logo' aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='32' fill='#17171a'/><mask id='m'><rect width='64' height='64' fill='#fff'/><circle cx='39' cy='25' r='18' fill='#000'/></mask><circle cx='30' cy='34' r='21' fill='#fff' mask='url(#m)'/><path fill='#fff' d='M42 13Q44 23 54 25Q44 27 42 37Q40 27 30 25Q40 23 42 13Z'/></svg>Tsukiro<button id="reload" aria-label="Reload">↻</button><button id="edit" aria-label="Edit home sections">✎</button><button id="ver" type="button">v33</button></header>
+    <div id="secs"></div>
+  </div>
+  <div id="page" hidden></div>
+  <nav><span class="on">Anime</span><span>Manga</span><span>Explore</span><span>Schedule</span><span>Library</span></nav>
+  <div id="detail">
+    <button class="back" id="back" aria-label="Back">‹</button>
+    <div class="hero" id="hero"></div>
+    <div class="body">
+      <div id="dposter"></div>
+      <div class="meta"><h1 id="dt"></h1><span></span><span></span><span></span><span></span><span></span>
+        <p><em id="alt"></em></p></div>
+    </div>
+    <div id="dots"></div>
+    <div class="watch">▶ Watch now · EP 1</div>
+    <div class="dtabs" role="tablist"><button role="tab" data-t="p0">Details</button><button role="tab" data-t="p1">Episodes</button><button role="tab" data-t="p2">More like this</button></div>
+    <div class="pane" id="p0"><p id="ds"></p><button type="button" id="dsm" hidden>Read more</button><div class="g"></div><div id="info"></div><p class="note" style="font-size:10px">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>
+    <div class="pane" id="p1" hidden></div>
+    <div class="pane" id="p2" hidden style="padding:0"></div>
+  </div>
+</div>
+<dialog id="log" aria-label="Changelog"></dialog>
+<dialog id="sec-edit" aria-label="Edit home sections"></dialog>
+<script>
+const ME="alirajpoot7438@gmail.com",OLD="ali84umer@gmail.com";
+const LOG=[
+["v33","Swipe to switch tabs on the title page.","maliumer55@gmail.com"],
+["v32","Episode thumbnails now cross-fade in.","maliumer55@gmail.com"],
+["v31","Fixed the thin line above the second row in More like this.","maliumer55@gmail.com"],
+["v30","Redesigned the Details tab on the title page.","maliumer55@gmail.com"],
+["v29","White accent instead of red.","maliumer55@gmail.com"],
+["v28","Smooth tab switching on the title page.","maliumer55@gmail.com"],
+["v27","Cascade entrance for more elements.","maliumer55@gmail.com"],
+["v26","Smoother poster landing.","maliumer55@gmail.com"],
+["v25","Blur transition from skeleton to title art.","maliumer55@gmail.com"],
+["v24","Title and genre skeletons no longer shift after loading.","maliumer55@gmail.com"],
+["v23","Cleaner transitions: steady corners, no grid showing through.","maliumer55@gmail.com"],
+["v22","Skeleton loading and cross-fade for More like this.","maliumer55@gmail.com"],
+["v21","Choose a provider for each home section.","maliumer55@gmail.com"],
+["v20","Posters no longer adjust after the transition lands.","maliumer55@gmail.com"],
+["v19","Back returns to the previous title from More like this.","maliumer55@gmail.com"],
+["v18","Shared element transition on More like this cards.","maliumer55@gmail.com"],
+["v17","Edit panel for home section names and filters.",OLD],
+["v16","Hero loads the TMDB backdrop first; fallback only if it fails.",OLD],
+["v15","Long alternate title no longer runs off screen.",OLD],
+["v14","Cast cards with roles and Show all.",OLD],
+["v13","Cast in Details with character and actor pictures.",OLD],
+["v12","Side margins in Details; bottom bar is now solid.",ME],
+["v11","Fixed the Details tab not showing the new information.",ME],
+["v10","Swipeable backdrops and fuller Details tab.",ME],
+["v09","Version button and in-app changelog with account.",ME],
+["v08","Title art and backdrops from TMDB.",ME],
+["v07","Bottom nav stays visible on every page."],
+["v06","Bottom nav icons; every item opens a screen."],
+["v05","Details, Episodes and More like this tabs."],
+["v04","App logo in the header and tab icon."],
+["v03","Title art on the detail page."],
+["v02","Long titles limited."],
+["v01","Renamed to Tsukiro; live AniList data with Kitsu fallback."],
+["v-ease","Smoother far-card open transition.",OLD],
+["v-compositor","Fixed far-card stutter.",OLD]];
+document.querySelector("#log").innerHTML=`<h3>Tsukiro ${LOG[0][0]}</h3><small>Last edited by ${LOG[0][2]}</small><ul>${LOG.map(([v,t,a])=>`<li><b>${v}</b> ${t}<small>${a||"Account not recorded"}</small></li>`).join("")}</ul><form method="dialog"><button>Close</button></form>`;
+document.querySelector("#ver").onclick=()=>document.querySelector("#log").showModal();
+const items=[["ONE PIECE","TV • 1999","#f59e0b,#b91c1c"],["The Apothecary","TV • 2026","#fbbf24,#7c3aed"],["Black Clover","TV • 2026","#ef4444,#111827"],["Exiled Hero","TV • 2026","#94a3b8,#1e293b"],["Iceblade","TV • 2026","#38bdf8,#6366f1"],["Pokémon","TV • 2023","#facc15,#0ea5e9"],["Moonlit","TV • 2025","#f472b6,#4c1d95"],["Skyward","TV • 2024","#34d399,#0f766e"]];
+const $=s=>document.querySelector(s);
+const g=c=>`linear-gradient(160deg,${c})`;
+const demo=items.map((it,i)=>({id:"d"+i,title:it[0],sub:it[1],art:g(it[2]),hero:`linear-gradient(180deg,${it[2]})`,meta:it[1].split(" • "),genres:[],desc:"Live details are unavailable right now.",alt:""}));
+
+const SORTS=[["TRENDING_DESC","Trending"],["POPULARITY_DESC","Most popular"],["SCORE_DESC","Top rated"],["FAVOURITES_DESC","Most favourited"],["START_DATE_DESC","Newest"],["END_DATE_DESC","Recently ended"]],
+STAT=[["","Any status"],["RELEASING","Airing"],["FINISHED","Finished"],["NOT_YET_RELEASED","Upcoming"]],
+FORM=[["","Any format"],["TV","TV"],["MOVIE","Movie"],["OVA","OVA"],["ONA","ONA"],["SPECIAL","Special"]],
+GEN=["Action","Adventure","Comedy","Drama","Ecchi","Fantasy","Horror","Mahou Shoujo","Mecha","Music","Mystery","Psychological","Romance","Sci-Fi","Slice of Life","Sports","Supernatural","Thriller"],
+POPS=[[0,"Any popularity"],[1000,"1,000+ users"],[5000,"5,000+ users"],[20000,"20,000+ users"]];
+const DEF=()=>[{name:"Trending",sort:"TRENDING_DESC",status:"RELEASING"},{name:"Recently completed",sort:"END_DATE_DESC",status:"FINISHED",pop:5000},{name:"Top rated",sort:"SCORE_DESC"}];
+const SRC=[["","Auto (AniList, Kitsu backup)"],["anilist","AniList"],["kitsu","Kitsu"],["tmdb","TMDB"]];
+const okv=(l,v)=>l.some(x=>x[0]===v);
+function clean(o){o=o||{};const y=String(o.year||"");return{name:String(o.name||"").trim().slice(0,28)||"Untitled",src:okv(SRC,o.src)?o.src:"",sort:okv(SORTS,o.sort)?o.sort:"TRENDING_DESC",status:okv(STAT,o.status)?o.status:"",format:okv(FORM,o.format)?o.format:"",genre:GEN.includes(o.genre)?o.genre:"",year:/^\d{4}$/.test(y)&&y>=1960&&y<=2100?y:"",pop:POPS.some(x=>x[0]===+o.pop)?+o.pop:0}}
+const SKEY="tsukiro.sections";
+function loadSecs(){try{const j=JSON.parse(localStorage.getItem(SKEY));if(Array.isArray(j)&&j.length)return j.slice(0,8).map(clean)}catch(e){}return DEF().map(clean)}
+function saveSecs(){try{localStorage.setItem(SKEY,JSON.stringify(secs));return true}catch(e){return false}}
+let secs=loadSecs(),secVer=0;
+const rids=()=>secs.map((_,k)=>"r"+(k+1));
+function buildHome(){$("#secs").innerHTML=secs.map((s,k)=>`<h2>${esc(s.name)}</h2><div class="row" id="r${k+1}"></div>`).join("")}
+const demoRows=()=>secs.map((_,k)=>demo.map((_,i)=>demo[(i+k*3)%demo.length]));
+let data=demoRows();
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const img=u=>u?`url("${encodeURI(u)}") center/cover`:"#17171a";
+const cap=t=>t?t[0]+t.slice(1).toLowerCase().replace(/_/g," "):"";
+const plain=h=>new DOMParser().parseFromString(h||"","text/html").body.textContent;
+async function getJSON(url,opt={}){const r=await fetch(url,{...opt,signal:AbortSignal.timeout(8000)});if(!r.ok)throw new Error(r.status);return r.json()}
+const logos=new Map(),zips=new Map();
+function zip(it){
+  if(it.id[0]==="t")return Promise.reject(new Error("tmdb"));
+  if(!zips.has(it.id))zips.set(it.id,getJSON(`https://api.ani.zip/mappings?${it.id[0]==="a"?"anilist_id":"kitsu_id"}=${it.id.slice(1)}`).catch(e=>{zips.delete(it.id);throw e}));
+  return zips.get(it.id);
+}
+const TMDB_TOKEN="eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJmMjA2OGRlOWRkYTE4MmQyNzYwMjMxODJjMjhmOTQ1NiIsIm5iZiI6MTc5NDAzNDE4Mi43MjgsInN1YiI6IjZhZWVjYTA2YzIzODlhZjQxMTE0ZTM0MCIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.JaSESSPnuOVKQZjD86Pg44BKsD8Rocbz_Sx0Ec3Ezd0";
+const tmdb=path=>getJSON("https://api.themoviedb.org/3/"+path,{headers:{Authorization:"Bearer "+TMDB_TOKEN,Accept:"application/json"}});
+const arts=new Map(),dims=new Map(),tgen=new Map();
+const artW=(r,max)=>Math.round(Math.min(max,80*r,Math.sqrt(9000*r)));
+// Size the title block before its art arrives: exact if TMDB's ratio is known, else the tallest art allowed.
+function reserve(it){const t=$("#dt"),on=it.id[0]!=="d";t.classList.remove("reveal");t.classList.toggle("wait",on);const r=dims.get(it.id),w=r&&artW(r,t.clientWidth||200),h=r?Math.round(w/r):80;
+  t.classList.toggle("box",on);t.style.height=on?h+"px":"";t.style.setProperty("--w",r?w+"px":"65%");t.style.setProperty("--h",(r?h:44)+"px")}
+// Look up art for cards as they scroll into view, so sizes are known before a tap.
+const seen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){seen.unobserve(e.target);art(e.target.item)}}));
+const watch=(el,it)=>{el.item=it;seen.observe(el)};
+const norm=t=>String(t||"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+// TMDB keeps one show for all seasons, so drop season and part suffixes before searching.
+const base=t=>t.replace(/\s*[:\-–]?\s*(\b(\d+(st|nd|rd|th)\s+season|(final\s+)?season\s*\d*|part\s*\d+|cour\s*\d+)\b.*|\s(II|III|IV)$)/i,"").trim()||t;
+async function findId(it,type){
+  if(it.tm)return it.tm.id;
+  try{const id=(await zip(it)).mappings?.themoviedb_id;if(id)return id}catch(e){}
+  for(const q of new Set([it.title,it.alt].filter(Boolean).map(base))){
+    const r=(await tmdb(`search/${type}?include_adult=false&query=${encodeURIComponent(q)}`)).results.filter(x=>x.genre_ids.includes(16));
+    const hit=r.find(x=>[x.name,x.title,x.original_name,x.original_title].some(n=>n&&norm(n)===norm(q)))||r[0];
+    if(hit)return hit.id;
+  }
+  return null;
+}
+function art(it){
+  if(it.id[0]==="d")return Promise.resolve({});
+  if(!arts.has(it.id))arts.set(it.id,(async()=>{
+    const type=it.tm?it.tm.type:/movie/i.test(it.meta[0]||"")?"movie":"tv",id=await findId(it,type);
+    if(!id)return{};
+    const full=await tmdb(`${type}/${id}?append_to_response=images&include_image_language=en,ja,null`),j=full.images;
+    tgen.set(it.id,(full.genres||[]).map(x=>x.name).filter(n=>n!=="Animation").slice(0,3));
+    const pick=(list,langs)=>{for(const l of langs){const m=list.filter(x=>x.iso_639_1===l&&!x.file_path.endsWith(".svg")).sort((a,b)=>b.vote_average-a.vote_average||b.vote_count-a.vote_count)[0];if(m)return m}};
+    const rank=x=>x.iso_639_1===null?0:1,bds=[...j.backdrops].sort((a,b)=>rank(a)-rank(b)||b.vote_average-a.vote_average||b.vote_count-a.vote_count).slice(0,8),lg=pick(j.logos,["en",null,"ja"]),root="https://image.tmdb.org/t/p/";
+    if(lg)dims.set(it.id,lg.aspect_ratio);
+    return{logo:lg&&root+"w500"+lg.file_path,backs:bds.map(b=>root+"w1280"+b.file_path),id,type};
+  })().catch(()=>{arts.delete(it.id);return{}}));
+  return arts.get(it.id);
+}
+const load1=u=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=u});
+function logo(it){
+  if(it.id[0]==="d")return Promise.resolve(null);
+  if(!logos.has(it.id))logos.set(it.id,art(it).then(a=>a.logo?load1(a.logo):Promise.reject()).catch(async()=>{
+    const u=(await zip(it)).images?.find(x=>x.coverType==="Clearlogo")?.url;return u?load1(u):null;
+  }).catch(()=>{logos.delete(it.id);return null}));
+  return logos.get(it.id);
+}
+let backs=[],bi=0,want=0;
+function paintDots(){$("#dots").innerHTML=backs.length>1?backs.map((u,i)=>`<button type="button" aria-label="Backdrop ${i+1}" aria-current="${i===bi}" data-i="${i}"></button>`).join(""):""}
+async function setBack(it,i){
+  const n=++want;
+  try{await load1(backs[i])}catch(e){if(n===want)fallbackHero(it);return}
+  if(n!==want||cur!==it.id)return;
+  bi=i;it.hero=img(backs[i]);it.primary=true;const h=$("#hero");h.style.setProperty("--hg",it.hero);h.animate([{opacity:.4},{opacity:1}],250);paintDots();
+}
+const heroInit=it=>$("#hero").style.setProperty("--hg",it.primary||it.id[0]==="d"?it.hero:"#0c0c0f");
+function fallbackHero(it){if(cur!==it.id||it.primary)return;const h=$("#hero");h.style.setProperty("--hg",it.hero);h.animate([{opacity:.4},{opacity:1}],250)}
+function showBack(it){backs=[];bi=0;want++;paintDots();art(it).then(a=>{
+  if(cur!==it.id)return;
+  if(!a.backs?.length)return fallbackHero(it);
+  backs=a.backs;setBack(it,0);
+}).catch(()=>fallbackHero(it))}
+const step=d=>{if(shown&&backs.length>1)setBack(shown,(bi+d+backs.length)%backs.length)};
+let sx=null,sy=0;
+$("#hero").addEventListener("pointerdown",e=>{sx=e.clientX;sy=e.clientY});
+$("#hero").addEventListener("pointerup",e=>{if(sx===null)return;const dx=e.clientX-sx;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(e.clientY-sy))step(dx<0?1:-1);sx=null});
+$("#dots").onclick=e=>{const d=e.target.dataset.i;if(d&&shown)setBack(shown,+d)};
+const infos=new Map();
+async function gather(it){
+  const n=it.id.slice(1),isA=it.id[0]==="a";
+  const z=await zip(it).catch(()=>({})),m=z.mappings||{};
+  const aid=isA?n:m.anilist_id,kid=isA?m.kitsu_id:it.tm?null:n;
+  const [A,K,T]=await Promise.all([
+    aid?gql(`{Media(id:${+aid}){format status episodes duration source season seasonYear startDate{year month day} endDate{year month day} averageScore popularity favourites countryOfOrigin synonyms title{native} genres tags{name rank isMediaSpoiler} studios(isMain:true){nodes{name}} staff(perPage:6){edges{role node{name{full}}}} characters(sort:ROLE,perPage:16){nodes{id} edges{role node{name{full} image{medium}} voiceActors(language:JAPANESE){name{full} image{medium}}}} trailer{id site} externalLinks{site url}}}`).then(d=>d.Media).catch(()=>null):null,
+    kid?getJSON("https://kitsu.app/api/edge/anime/"+kid).then(j=>j.data.attributes).catch(()=>null):null,
+    art(it).then(a=>a.id?tmdb(`${a.type}/${a.id}?append_to_response=credits`):null).catch(()=>null)]);
+  return{A:A||{},K:K||{},T:T||{},m,ok:!!(A||K||T)};
+}
+function renderInfo({A,K,T,m}){
+  const names=l=>(l||[]).map(x=>x.name).join(", ");
+  const date=d=>d?.year?[d.year,d.month,d.day].filter(Boolean).map(v=>String(v).padStart(2,"0")).join("-"):"";
+  const facts=l=>{const h=l.filter(r=>r[1]).map(([k,v])=>`<div${String(v).length>20?' class="w"':""}><small>${esc(k)}</small><b>${esc(String(v))}</b></div>`).join("");return h&&`<div class="pairs">${h}</div>`};
+  const sec=(h,body)=>body?`<h4>${h}</h4>${body}`:"";
+  const link=(u,t)=>{try{const x=new URL(u);return /^https?:$/.test(x.protocol)?`<a href="${x.href}" target="_blank" rel="noopener">${esc(t)}</a>`:""}catch(e){return""}};
+  const info=facts([["Japanese",A.title?.native||K.titles?.ja_jp],["Also known as",A.synonyms?.slice(0,4).join(", ")],["Format",A.format||K.subtype||(T.title?"Movie":"")],["Status",cap(A.status||K.status||"")||T.status],["Episodes",A.episodes||K.episodeCount],["Duration",(A.duration||K.episodeLength||T.runtime)&&(A.duration||K.episodeLength||T.runtime)+" min"],["Season",A.season&&cap(A.season)+" "+(A.seasonYear||"")],["Started",date(A.startDate)||K.startDate||T.first_air_date||T.release_date],["Ended",date(A.endDate)||K.endDate],["Studio",names(A.studios?.nodes)||names(T.production_companies)],["Network",names(T.networks)],["TMDB seasons",T.number_of_seasons],["Source",cap((A.source||"").replace(/_/g," "))],["Country",A.countryOfOrigin||T.origin_country?.join(", ")],["Age rating",[K.ageRating,K.ageRatingGuide].filter(Boolean).join(" · ")]]);
+  const sv=[["AniList",A.averageScore,100],["Kitsu",+K.averageRating,100],["TMDB",T.vote_count&&+T.vote_average.toFixed(1),10]].filter(r=>r[1]);
+  const fans=[A.popularity&&A.popularity.toLocaleString()+" AniList users",A.favourites&&A.favourites.toLocaleString()+" favourites"].filter(Boolean).join(", ");
+  const score=(sv.length?`<div class="scores">${sv.map(([k,v,max])=>`<div><b>${Math.round(v*10)/10}<em>/${max}</em></b><small>${k}</small><i><u style="width:${Math.min(100,v/max*100)}%"></u></i></div>`).join("")}</div>`:"")+(fans?`<p class="fans">${fans}</p>`:"");
+  const sl=(A.staff?.edges||[]).map(e=>`<div><b>${esc(e.node.name.full)}</b><small>${esc(e.role)}</small></div>`).join("");
+  const staff=sl&&`<div class="pairs">${sl}</div>`;
+  const pic=(u,n)=>{let ok=false;try{ok=/^https:$/.test(new URL(u).protocol)}catch(e){}return ok?`<img src="${esc(u)}" alt="${esc(n)}" loading="lazy" referrerpolicy="no-referrer">`:`<i>${esc((n||"?")[0])}</i>`};
+  const crow=(cn,ci,an,ai,rl,lg)=>`<li>${pic(ci,cn)}<span class="l"><b>${esc(cn)}</b><small>${esc(rl||"")}</small></span><span class="r"><b>${esc(an)}</b><small>${esc(lg||"")}</small></span>${pic(ai,an)}</li>`;
+  const role=r=>r==="MAIN"?"Main":r==="SUPPORTING"?"Supporting":r==="BACKGROUND"?"Background":"";
+  let cast=(A.characters?.edges||[]).filter(e=>e.voiceActors?.[0]).map(e=>crow(e.node.name.full,e.node.image?.medium,e.voiceActors[0].name.full,e.voiceActors[0].image?.medium,role(e.role),"Japanese")).join("");
+  if(!cast)cast=(T.credits?.cast||[]).slice(0,8).filter(c=>c.name).map(c=>crow(c.character||"Unknown","",c.name,c.profile_path&&"https://image.tmdb.org/t/p/w185"+c.profile_path,"","")).join("");
+  if(cast)cast=`<ul class="cast">${cast}</ul><button type="button" class="more" hidden>Show all</button>`;
+  const tags=(A.tags||[]).filter(t=>!t.isMediaSpoiler&&t.rank>=60).slice(0,10).map(t=>`<span>${esc(t.name)}</span>`).join("");
+  const chips=tags&&`<p class="tags">${tags}</p>`;
+  const links=(A.trailer?.site==="youtube"?link("https://youtu.be/"+A.trailer.id,"Trailer"):"")+(m.mal_id?link("https://myanimelist.net/anime/"+m.mal_id,"MyAnimeList"):"")+(A.externalLinks||[]).slice(0,6).map(l=>link(l.url,l.site)).join("");
+  return sec("Scores",score)+sec("Cast",cast)+sec("Information",info)+sec("Staff",staff)+sec("Tags",chips)+sec("Links",links?`<p class="links">${links}</p>`:"");
+}
+function clampDesc(){
+  const p=$("#ds"),b=$("#dsm");p.classList.add("c");b.hidden=true;b.textContent="Read more";
+  requestAnimationFrame(()=>b.hidden=p.scrollHeight<=p.clientHeight+1);
+  b.onclick=()=>b.textContent=p.classList.toggle("c")?"Read more":"Show less";
+}
+function details(it){
+  const box=$("#info");box.textContent="";
+  if(it.id[0]==="d")return;
+  if(!infos.has(it.id))infos.set(it.id,gather(it).then(d=>{if(!d.ok)infos.delete(it.id);return d}));
+  infos.get(it.id).then(d=>{if(shown!==it)return;box.innerHTML=renderInfo(d);{const ul=box.querySelector(".cast"),bt=box.querySelector(".more");if(ul&&bt&&ul.children.length>6){ul.classList.add("c");bt.hidden=false;bt.onclick=()=>{const c=ul.classList.toggle("c");bt.textContent=c?"Show all ("+ul.children.length+")":"Show less"};bt.textContent="Show all ("+ul.children.length+")"}}
+    if(!$(".g").children.length&&d.A.genres)$(".g").innerHTML=d.A.genres.map(x=>`<span>${esc(x)}</span>`).join("")}).catch(()=>infos.delete(it.id));
+}
+const revealed=new Set();
+function showArt(it){showBack(it);logo(it).then(im=>{
+  if(cur!==it.id)return;
+  if(!im)return $("#dt").classList.remove("wait");
+  const r=im.naturalWidth/im.naturalHeight,t=$("#dt");
+  if(!dims.has(it.id))dims.set(it.id,r);
+  im.width=artW(r,t.clientWidth||200);im.alt=it.title;
+  t.classList.remove("wait");t.classList.toggle("reveal",!revealed.has(it.id));revealed.add(it.id);t.classList.add("art");t.replaceChildren(im);
+})}
+let shown=null,swapped=false;
+function thumb(th,u){
+  const im=new Image(),done=()=>th.classList.remove("wait");
+  im.alt="";im.loading="lazy";th.classList.add("wait");
+  im.onload=()=>{im.classList.add("on");setTimeout(done,600)};im.onerror=()=>{im.remove();done()};
+  th.append(im);im.src=u;
+}
+async function episodes(it){
+  const box=$("#p1");box.innerHTML='<p class="note">Loading episodes…</p>';
+  let list=[];
+  if(it.tm){if(it.tm.type==="tv")try{const j=await tmdb(`tv/${it.tm.id}/season/1`);list=j.episodes.map(e=>({n:e.episode_number,t:e.name,img:e.still_path&&IMG+"w300"+e.still_path,d:e.air_date}))}catch(e){}}
+  else if(it.id[0]!=="d")try{const j=await zip(it);list=Object.entries(j.episodes||{}).filter(([n])=>/^\d+$/.test(n)).sort((a,b)=>a[0]-b[0]).map(([n,e])=>({n,t:e.title?.en||e.title?.["x-jat"],img:e.image,d:e.airdate}))}catch(e){}
+  if(shown!==it)return;
+  box.innerHTML=list.length?"":'<p class="note">No episode list available for this title.</p>';
+  list.forEach(e=>{box.insertAdjacentHTML("beforeend",`<div class="ep"><div class="th"></div><div>${e.n}. ${esc(e.t||"Episode "+e.n)}<small>${esc(e.d||"")}</small></div></div>`);
+    if(e.img)thumb(box.lastElementChild.firstElementChild,e.img)});
+}
+async function similar(it){
+  const box=$("#p2"),t0=Date.now();box.innerHTML=`<div class="skgrid" aria-label="Loading">${'<div class="sim sk"><div class="poster"></div><b></b></div>'.repeat(9)}</div>`;
+  let list=[];
+  if(it.id[0]==="a")try{const j=await getJSON("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:`{Media(id:${+it.id.slice(1)}){recommendations(perPage:9,sort:RATING_DESC){nodes{mediaRecommendation{${FIELDS} isAdult}}}}}`})});
+    list=j.data.Media.recommendations.nodes.map(n=>n.mediaRecommendation).filter(m=>m&&!m.isAdult).map(fromAni)}catch(e){}
+  if(it.tm)try{const j=await tmdb(`${it.tm.type}/${it.tm.id}/recommendations`);list=j.results.filter(m=>!m.adult&&m.poster_path&&m.genre_ids.includes(16)).slice(0,9).map(m=>fromTmdb(m,it.tm.type))}catch(e){}
+  if(!list.length){const all=[...new Map(data.flat().map(x=>[x.id,x])).values()].filter(x=>x.id!==it.id);
+    const score=x=>x.genres.filter(q=>it.genres.includes(q)).length;list=all.sort((a,b)=>score(b)-score(a)).slice(0,9)}
+  // Hold the skeleton until the posters are ready, so they fade in complete.
+  const wait=ms=>new Promise(r=>setTimeout(r,ms)),urls=list.map(x=>x.art.match(/url\("(.+?)"\)/)?.[1]).filter(Boolean);
+  await Promise.all([Promise.race([Promise.allSettled(urls.map(load1)),wait(2500)]),wait(500-(Date.now()-t0))]);
+  if(shown!==it)return;
+  const ov=box.querySelector(".skgrid");
+  box.insertAdjacentHTML("afterbegin",'<div id="like"></div>');
+  list.forEach(x=>{$("#like").insertAdjacentHTML("beforeend",`<div class="sim"><div class="poster"></div><b>${esc(x.title)}</b></div>`);
+    const c=$("#like").lastElementChild;c.firstElementChild.style.setProperty("--g",x.art);
+    c.onpointerdown=()=>logo(x);c.onclick=()=>openSim(x,c);watch(c,x)});
+  if(!ov)return;
+  ov.classList.add("over");[...ov.children].forEach((c,j)=>c.style.transitionDelay=j*65+"ms");
+  requestAnimationFrame(()=>requestAnimationFrame(()=>[...ov.children].forEach(c=>c.style.opacity=0)));
+  setTimeout(()=>ov.remove(),1300);
+}
+function tab(id){
+  document.querySelectorAll(".dtabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===id));
+  document.querySelectorAll(".pane").forEach(p=>p.hidden=p.id!==id);
+  $(".dtabs").style.setProperty("--i",+id[1]);document.querySelectorAll(".pane").forEach(p=>p.style.minHeight="");
+  const box=$("#"+id);if(box.dataset.for!==shown.id){box.dataset.for=shown.id;if(id==="p1")episodes(shown);if(id==="p2")similar(shown)}
+}
+function fill(it){
+  shown=it;delete $("#p1").dataset.for;delete $("#p2").dataset.for;
+  $("#dt").classList.remove("art");$("#dt").innerHTML=`<b>${esc(it.title)}</b>`;reserve(it);
+  document.querySelectorAll(".meta span").forEach((e,n)=>{e.textContent=it.meta[n]||"";e.hidden=!it.meta[n]});
+  $("#alt").textContent=it.alt&&it.alt!==it.title?it.alt:"";$("#ds").textContent=it.desc;clampDesc();
+  $(".g").innerHTML=(it.genres.length?it.genres:tgen.get(it.id)||[]).map(x=>`<span>${esc(x)}</span>`).join("");
+  tab("p0");details(it);
+}
+const FIELDS="id title{english romaji} format status seasonYear episodes duration genres description coverImage{extraLarge} bannerImage";
+const fromAni=m=>({id:"a"+m.id,title:m.title.english||m.title.romaji,alt:m.title.romaji,sub:[cap(m.format).toUpperCase(),m.seasonYear].filter(Boolean).join(" • "),art:img(m.coverImage.extraLarge),hero:img(m.bannerImage||m.coverImage.extraLarge),meta:[(m.format||"").replace("_"," "),cap(m.status),m.seasonYear,m.episodes&&m.episodes+" eps",m.duration&&m.duration+"m"],genres:m.genres.slice(0,3),desc:plain(m.description)});
+async function anilist(list){
+  const args=x=>["type:ANIME","isAdult:false","sort:"+x.sort,x.status&&"status:"+x.status,x.format&&"format:"+x.format,x.genre&&"genre:"+JSON.stringify(x.genre),x.year&&"seasonYear:"+x.year,x.pop&&"popularity_greater:"+x.pop].filter(Boolean).join(",");
+  const j=await getJSON("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({query:`{${list.map((x,k)=>`s${k}:Page(perPage:12){media(${args(x)}){${FIELDS}}}`).join("")}}`})});
+  return list.map((_,k)=>j.data["s"+k].media.map(fromAni));
+}
+async function kitsu(x){
+  const KS={TRENDING_DESC:"-userCount",POPULARITY_DESC:"-userCount",SCORE_DESC:"-averageRating",FAVOURITES_DESC:"-favoritesCount",START_DATE_DESC:"-startDate",END_DATE_DESC:"-endDate"},KST={RELEASING:"current",FINISHED:"finished",NOT_YET_RELEASED:"upcoming"},KSF={TV:"TV",MOVIE:"movie",OVA:"OVA",ONA:"ONA",SPECIAL:"special"};
+  const q=["sort="+KS[x.sort],x.status&&"filter[status]="+KST[x.status],x.format&&"filter[subtype]="+KSF[x.format],x.genre&&"filter[categories]="+encodeURIComponent(x.genre==="Sci-Fi"?"science-fiction":x.genre.toLowerCase().replace(/ /g,"-")),x.year&&"filter[year]="+x.year].filter(Boolean).join("&");
+    const j=await getJSON("https://kitsu.app/api/edge/anime?page[limit]=12&"+q);
+    return j.data.map(({id,attributes:m})=>{const y=(m.startDate||"").slice(0,4),p=m.posterImage?.large||m.posterImage?.original;
+      return{id:"k"+id,title:m.canonicalTitle,alt:m.titles?.en_jp||"",sub:[m.subtype,y].filter(Boolean).join(" • "),art:img(p),hero:img(m.coverImage?.original||p),meta:[m.subtype,cap(m.status),y,m.episodeCount&&m.episodeCount+" eps",m.episodeLength&&m.episodeLength+"m"],genres:[],desc:m.synopsis||""}});
+}
+const IMG="https://image.tmdb.org/t/p/";
+// TMDB genre ids differ for TV and movies; genres it lacks give an empty row.
+const TG={tv:{Action:10759,Adventure:10759,Comedy:35,Drama:18,Fantasy:10765,Mystery:9648,"Sci-Fi":10765},movie:{Action:28,Adventure:12,Comedy:35,Drama:18,Fantasy:14,Horror:27,Music:10402,Mystery:9648,Romance:10749,"Sci-Fi":878,Thriller:53}};
+function fromTmdb(m,type){const y=(m.first_air_date||m.release_date||"").slice(0,4),p=m.poster_path&&IMG+"w500"+m.poster_path,f=type==="tv"?"TV":"MOVIE";
+  return{id:"t"+type[0]+m.id,tm:{id:m.id,type},title:m.name||m.title,alt:m.original_name||m.original_title||"",sub:[f,y].filter(Boolean).join(" • "),art:img(p),hero:img(m.backdrop_path?IMG+"w1280"+m.backdrop_path:p),meta:[f,"",y],genres:[...new Set((m.genre_ids||[]).map(i=>Object.keys(TG[type]).find(n=>TG[type][n]===i)).filter(Boolean))].slice(0,3),desc:m.overview||""}}
+async function tmdbRow(x){
+  if(["OVA","ONA","SPECIAL"].includes(x.format))return[];
+  const type=x.format==="MOVIE"?"movie":"tv",tv=type==="tv";
+  if(x.genre&&!TG[type][x.genre])return[];
+  const date=tv?"first_air_date":"primary_release_date",day=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
+  const q=new URLSearchParams({include_adult:false,with_original_language:"ja",with_genres:x.genre?"16,"+TG[type][x.genre]:"16"});
+  q.set("sort_by",{TRENDING_DESC:"popularity.desc",POPULARITY_DESC:"vote_count.desc",SCORE_DESC:"vote_average.desc",FAVOURITES_DESC:"vote_count.desc"}[x.sort]||date+".desc");
+  const min=Math.max(x.sort==="SCORE_DESC"?100:0,x.pop/100);if(min)q.set("vote_count.gte",min);
+  if(x.year)q.set(tv?"first_air_date_year":"primary_release_year",x.year);
+  if(x.status==="NOT_YET_RELEASED")q.set(date+".gte",day(1));
+  else{if(x.status||/DATE/.test(x.sort))q.set(date+".lte",day(0));
+    if(x.status==="RELEASING"){if(tv){q.set("air_date.gte",day(-14));q.set("air_date.lte",day(7))}else q.set(date+".gte",day(-60))}
+    if(x.status==="FINISHED"&&tv)q.set("with_status","3|4")}
+  const j=await tmdb(`discover/${type}?${q}`);
+  return j.results.filter(m=>m.poster_path).slice(0,12).map(m=>fromTmdb(m,type));
+}
+// Each section loads from its own provider. Only Auto falls back to another one.
+async function fetchRows(){
+  const al=secs.filter(x=>!x.src||x.src==="anilist"),got=al.length?await anilist(al).catch(()=>null):null;
+  return Promise.all(secs.map(async x=>{try{
+    if(x.src==="tmdb")return await tmdbRow(x);
+    if(x.src==="kitsu")return await kitsu(x);
+    if(got)return got[al.indexOf(x)];
+    if(!x.src)return await kitsu(x);
+  }catch(e){}return null}));
+}
+function render(){rids().forEach((id,k)=>{
+  const row=$("#"+id);row.querySelectorAll(":scope>.card,:scope>.empty").forEach(n=>n.remove());
+  if(!(data[k]||[]).length)row.insertAdjacentHTML("beforeend",`<p class="empty" style="margin:0;color:var(--mut);font-size:12px">${data[k]?.fail?"Couldn’t load this provider. Tap reload to try again.":"No titles match these filters."}</p>`);
+  (data[k]||[]).forEach((it,i)=>{
+    row.insertAdjacentHTML("beforeend",`<div class="card" data-r="${k}" data-i="${i}"><div class="poster"></div><b>${esc(it.title)}</b><i>${esc(it.sub)}</i></div>`);
+    row.lastElementChild.firstElementChild.style.setProperty("--g",it.art);watch(row.lastElementChild,it);
+  });
+});}
+function reveal(){home.classList.remove("hold");setTimeout(()=>home.classList.remove("lock"),1500);rids().forEach((id,k)=>{const ov=$("#"+id).querySelector(".skov");if(!ov)return;ov.style.background="transparent";[...ov.children].forEach((c,j)=>{c.style.transitionDelay=(k*90+j*65)+"ms"});requestAnimationFrame(()=>requestAnimationFrame(()=>{[...ov.children].forEach(c=>{c.style.opacity=0})}));setTimeout(()=>ov.remove(),1500)})}
+const home=$("#home"),det=$("#detail"),dp=$("#dposter");
+const rect=el=>{const r=el.getBoundingClientRect();return{left:r.left,top:r.top,width:r.width,height:r.height}};
+let active=null,busy=false,isOpen=false,cache=new Set(),cur=null,enterAnims=[];
+const EASE="cubic-bezier(.3,0,.2,1)",OUT="cubic-bezier(.215,.61,.355,1)";
+function resetEnter(){enterAnims.forEach(a=>a.cancel());enterAnims=[];document.querySelectorAll("#dt,.meta,.g,.watch,#back").forEach(e=>{e.style.opacity="";e.style.transform=""});$("#hero").style.transform=""}
+const dur=(a,b,ms)=>Math.min(680,ms+Math.hypot(b.left-a.left,b.top-a.top)*.55);
+// All motion runs on the compositor (Web Animations), so a main-thread hitch can no longer skip frames mid-flight.
+function fly(from,to,grad,ms,extra){
+  const f=document.createElement("div");f.className="fly";f.style.setProperty("--g",grad);const lay=document.createElement("div");lay.style.cssText=`position:fixed;left:0;top:0;right:0;height:${$("nav").getBoundingClientRect().top}px;overflow:hidden;z-index:20;pointer-events:none`;document.body.appendChild(lay);lay.appendChild(f);
+  f.style.left=from.left+"px";f.style.top=from.top+"px";const W=Math.max(from.width,to.width),H=Math.max(from.height,to.height),ax=from.width/W,ay=from.height/H;f.style.width=W+"px";f.style.height=H+"px";
+  const dx=to.left-from.left,dy=to.top-from.top,sx=to.width/W,sy=to.height/H;
+  const o={duration:ms,easing:EASE,fill:"both"};
+  const anims=[f.animate([{transform:`translate3d(0,0,0) scale(${ax},${ay})`},{transform:`translate3d(${dx}px,${dy}px,0) scale(${sx},${sy})`}],o)];
+  anims.push(f.animate([{borderRadius:`${8/ax}px / ${8/ay}px`},{borderRadius:`${8/sx}px / ${8/sy}px`}],o));
+  if(extra)anims.push(...extra(o));
+  return Promise.all(anims.map(a=>a.finished)).then(()=>{requestAnimationFrame(()=>requestAnimationFrame(()=>lay.remove()));return anims.slice(2)});
+}
+// Cascade: each item rises and fades in a beat after the one before it.
+function cascade(els,base=0,step=50){[...els].forEach((e,i)=>e.animate([{opacity:0,transform:"translateY(16px)"},{opacity:1,transform:"translateY(0)"}],{duration:340,delay:base+Math.min(i,12)*step,easing:OUT,fill:"backwards"}))}
+const INFO="h4,div:has(>b),li";
+const lower=base=>cascade(det.querySelectorAll(`[data-t],#ds,.g span,:is(#info) :is(${INFO})`),base);
+new MutationObserver(()=>cascade($("#info").querySelectorAll(INFO))).observe($("#info"),{childList:true});
+new MutationObserver(()=>cascade($("#p1").querySelectorAll(".ep"))).observe($("#p1"),{childList:true});
+function enter(D){
+  resetEnter();
+  cascade(det.querySelectorAll(".meta>span,.meta p"),150,45);lower(230);
+  const k=Math.max(1,D/400),hero=$("#hero");
+  enterAnims.push(hero.animate([{transform:"scale(1.14)"},{transform:"scale(1)"}],{duration:520*k,easing:OUT,fill:"both"}));
+  [[".meta",110,20],[".g",150,16],[".watch",190,16],["#back",60,0]].forEach(([sel,d,y])=>{
+    enterAnims.push($(sel).animate([{opacity:0,transform:`translateY(${y}px)`},{opacity:1,transform:"translateY(0)"}],{duration:340*k,delay:d*k,easing:OUT,fill:"both"}))});
+}
+// Skeleton on a title's first visit, staggered entrance after that.
+function prep(it,first,D){
+  det.classList.remove("swap");det.classList.add("instant");det.classList.toggle("loading",first);setTimeout(()=>det.classList.remove("instant"),120);
+  if(first){resetEnter();setTimeout(()=>{cache.add(it.id);if(cur===it.id&&det.classList.contains("loading")){det.classList.remove("loading");det.classList.add("swap");lower(80);setTimeout(()=>det.classList.remove("swap"),600)}},1100)}else enter(D);
+}
+// Title page to title page: the tapped poster flies into the main poster slot.
+async function openSim(it,card){
+  if(busy)return;busy=true;
+  const from=rect(card.firstElementChild);
+  trail.push({it:shown,card,list:$("#like"),top:det.scrollTop});
+  swapped=true;cur=it.id;resetEnter();det.classList.add("instant");
+  fill(it);heroInit(it);dp.style.setProperty("--g",it.art);det.scrollTop=0;
+  const to=rect(dp),D=dur(from,to,360);
+  dp.style.visibility="hidden";showArt(it);prep(it,!cache.has(it.id),D);
+  det.classList.add("flying");home.style.opacity=0;$("#page").style.visibility="hidden";
+  const anims=await fly(from,to,it.art,D,o=>[det.animate([{opacity:0},{opacity:1,offset:.714},{opacity:1}],o)]);
+  anims.forEach(a=>a.cancel());home.style.opacity=.15;$("#page").style.visibility="";det.classList.remove("flying");
+  dp.style.visibility="visible";busy=false;
+}
+// Titles visited through More like this, so Back can retrace them.
+const trail=[];
+async function goBack(){
+  if(busy)return;busy=true;
+  const {it,card,list,top}=trail.pop(),poster=card.firstElementChild,grad=dp.style.getPropertyValue("--g"),from=rect(dp);
+  swapped=trail.length>0;cur=it.id;cache.add(it.id);resetEnter();
+  det.classList.remove("loading","swap");det.classList.add("instant");
+  fill(it);heroInit(it);dp.style.setProperty("--g",it.art);
+  $("#p2").replaceChildren(list);$("#p2").dataset.for=it.id;tab("p2");
+  det.style.opacity=0;home.style.opacity=0;$("#page").style.visibility="hidden";showArt(it);
+  await Promise.race([logo(it),new Promise(r=>setTimeout(r,100))]);
+  det.scrollTop=top;det.style.opacity=1;
+  const to=rect(poster);
+  poster.style.visibility="hidden";det.classList.add("flying");
+  const anims=await fly(from,to,grad,dur(from,to,340),o=>[det.animate([{opacity:0},{opacity:1,offset:.667},{opacity:1}],o)]);
+  anims.forEach(a=>a.cancel());poster.style.visibility="";home.style.opacity=.15;$("#page").style.visibility="";
+  det.classList.remove("flying","instant");busy=false;
+}
+async function open(card){
+  if(busy)return;busy=true;
+  const it=data[card.dataset.r][card.dataset.i],grad=it.art;
+  active=card.querySelector(".poster");
+  swapped=false;trail.length=0;fill(it);
+  heroInit(it);
+  dp.style.setProperty("--g",grad);
+  det.style.pointerEvents="auto";det.style.opacity=0;det.scrollTop=0;
+  const from=rect(active),to=rect(dp);
+  active.style.visibility="hidden";dp.style.visibility="hidden";
+  const D=dur(from,to,360),idx=it.id,first=!cache.has(idx);cur=idx;showArt(it);
+  prep(it,first,D);
+  det.classList.add("flying");
+  const anims=await fly(from,to,grad,D,o=>[det.animate([{opacity:0},{opacity:1,offset:.714},{opacity:1}],o),home.animate([{opacity:1},{opacity:.15}],o)]);
+  det.style.opacity=1;home.style.opacity=.15;anims.forEach(a=>a.cancel());det.classList.remove("flying");
+  dp.style.visibility="visible";isOpen=true;busy=false;
+}
+async function close(){
+  if(busy)return;busy=true;
+  if(swapped){const o={duration:260,fill:"both"},an=[det.animate([{opacity:1},{opacity:0}],o),home.animate([{opacity:.15},{opacity:1}],o)];await an[0].finished;
+    home.style.opacity=1;active.style.visibility="visible";det.style.pointerEvents="none";det.style.opacity=0;an.forEach(a=>a.cancel());isOpen=false;busy=false;return}
+  const from=rect(dp),to=rect(active),grad=dp.style.getPropertyValue("--g");
+  dp.style.visibility="hidden";det.classList.add("flying");
+  const anims=await fly(from,to,grad,dur(from,to,340),o=>[det.animate([{opacity:1},{opacity:0,offset:.667},{opacity:0}],o),home.animate([{opacity:.15},{opacity:1}],o)]);
+  home.style.opacity=1;active.style.visibility="visible";
+  det.style.pointerEvents="none";det.style.opacity=0;isOpen=false;busy=false;
+  anims.forEach(a=>a.cancel());det.classList.remove("flying");
+}
+document.addEventListener("pointerdown",e=>{const c=e.target.closest(".card:not(.sk)");if(c)logo(data[c.dataset.r][c.dataset.i])});
+document.addEventListener("click",e=>{const c=e.target.closest(".card");if(c&&!c.classList.contains("sk")&&!isOpen)open(c)});
+$("#back").addEventListener("click",()=>trail.length?goBack():close());
+document.querySelectorAll(".dtabs button").forEach(b=>b.onclick=()=>swapTab(b.dataset.t));
+// Swipe left or right anywhere from the tab bar down to change tabs.
+let tx=null,ty=0;
+det.addEventListener("pointerdown",e=>{tx=e.isPrimary&&e.clientY>=$(".dtabs").getBoundingClientRect().top?e.clientX:null;ty=e.clientY});
+det.addEventListener("pointercancel",()=>tx=null);
+det.addEventListener("pointerup",e=>{
+  if(tx===null||!e.isPrimary)return;const dx=e.clientX-tx,dy=e.clientY-ty;tx=null;
+  if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy)*1.5)return;
+  const i=+$(".dtabs [aria-selected=true]").dataset.t[1]+(dx<0?1:-1);
+  if(i>=0&&i<3)swapTab("p"+i);
+});
+// Old content slides out, new slides in from the side of the tapped tab.
+let tabReq=0;
+async function swapTab(id){
+  const n=++tabReq,old=det.querySelector(".pane:not([hidden])");old.getAnimations().forEach(a=>a.cancel());
+  document.querySelectorAll(".dtabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===id));$(".dtabs").style.setProperty("--i",+id[1]);
+  if(old.id===id)return;
+  const x=+id[1]>+old.id[1]?28:-28,it=shown;
+  const out=old.animate([{opacity:1,transform:"translateX(0)"},{opacity:0,transform:`translateX(${-x}px)`}],{duration:120,easing:"ease-in",fill:"forwards"});
+  await out.finished.catch(()=>{});
+  if(n!==tabReq||shown!==it)return out.cancel();
+  const p=$("#"+id),room=det.clientHeight-(old.getBoundingClientRect().top-det.getBoundingClientRect().top);
+  tab(id);out.cancel();
+  p.style.minHeight=room+"px"; // keeps the page from jumping when the new tab is shorter
+  p.animate([{opacity:0,transform:`translateX(${x}px)`},{opacity:1,transform:"translateX(0)"}],{duration:280,easing:OUT});
+}
+const ICONS=["M4 5h16v14H4zM10 9l5 3-5 3z","M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zv14","M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5","M4 6h16v15H4zM4 10h16M8 3v5M16 3v5","M6 3h12v18l-6-4-6 4z"];
+const gql=async q=>(await getJSON("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:q})})).data;
+let req=0;
+function cards(list,tap){const g=$("#grid");if(!g)return;data.g=list;queueMicrotask(()=>cascade(g.children,0,40));
+  g.innerHTML=list.length?"":'<p class="note">Nothing found.</p>';
+  list.forEach((x,i)=>{g.insertAdjacentHTML("beforeend",`<div class="${tap?"card":"sim"}" data-r="g" data-i="${i}"><div class="poster"></div><b>${esc(x.title)}</b><i class="note" style="padding:0">${esc(x.sub)}</i></div>`);g.lastElementChild.firstElementChild.style.setProperty("--g",x.art);watch(g.lastElementChild,x)})}
+async function grid(run,tap){const n=++req;$("#grid").innerHTML='<p class="note">Loading…</p>';
+  try{const l=await run();if(n===req)cards(l,tap)}catch(e){if(n===req)$("#grid").innerHTML='<p class="note">Couldn’t load. Tap the tab to try again.</p>'}}
+const media=a=>gql(`{Page(perPage:24){media(isAdult:false,${a}){${FIELDS}}}}`).then(d=>d.Page.media.map(fromAni));
+function screen(name){
+  const p=$("#page");req++;p.hidden=name==="Anime";p.scrollTop=0;
+  if(p.hidden)return void(p.innerHTML="");
+  p.innerHTML=`<h3>${name}</h3>${name==="Explore"?'<input type="search" placeholder="Search anime" aria-label="Search anime">':""}<div id="grid"></div>`;
+  if(name==="Manga")grid(()=>media("type:MANGA,sort:TRENDING_DESC"),false);
+  if(name==="Schedule")grid(async()=>{const t=Math.floor(Date.now()/1000);const d=await gql(`{Page(perPage:30){airingSchedules(airingAt_greater:${t},airingAt_lesser:${t+86400},sort:TIME){airingAt episode media{isAdult ${FIELDS}}}}}`);
+    return d.Page.airingSchedules.filter(a=>!a.media.isAdult).map(a=>({...fromAni(a.media),sub:`EP ${a.episode} • ${new Date(a.airingAt*1000).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`}))},true);
+  if(name==="Explore"){let timer;const all=[...new Map(data.slice(0,secs.length).flat().map(x=>[x.id,x])).values()];cards(all,true);
+    p.querySelector("input").oninput=e=>{clearTimeout(timer);const q=e.target.value.trim();timer=setTimeout(()=>{if(!q){req++;cards(all,true)}else grid(()=>media(`type:ANIME,search:${JSON.stringify(q)}`),true)},400)}}
+  if(name==="Library")$("#grid").innerHTML='<p class="note" style="grid-column:1/-1;padding:0">Your library is empty. Saving titles isn’t built yet.</p>';
+}
+document.querySelectorAll("nav span").forEach((el,i)=>{const name=el.textContent;el.insertAdjacentHTML("afterbegin",`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[i]}"/></svg>`);
+  el.onclick=async()=>{if(busy)return;if(isOpen)await close();document.querySelectorAll("nav span").forEach(n=>n.classList.toggle("on",n===el));screen(name)}});
+function skeleton(first){home.classList.add("lock");if(first)home.classList.add("hold");rids().forEach(id=>{const row=$("#"+id),html=Array(8).fill('<div class="card sk"><div class="poster"></div><b></b><i></i></div>').join("");
+  const ov=document.createElement("div");ov.className="skov";ov.innerHTML=html;ov.style.left=row.scrollLeft+"px";ov.style.right="auto";const s=row.scrollLeft,lc=[...row.children].filter(c=>c.classList.contains("card")).pop(),end=lc?lc.getBoundingClientRect().right-row.getBoundingClientRect().left:row.clientWidth;ov.style.width=Math.min(row.clientWidth,end)+"px";ov.style.boxSizing="border-box";if(s<=14){ov.style.paddingLeft=(14-s)+"px"}else{ov.style.paddingLeft="0";ov.firstElementChild.style.marginLeft=((((14-s)%102)+102)%102-102)+"px"}if(!first)ov.style.opacity=0;row.appendChild(ov);if(!first)requestAnimationFrame(()=>requestAnimationFrame(()=>{ov.style.opacity=1}))})}
+let loading=false,boot=true;
+async function load(){if(loading||isOpen||busy)return;loading=true;const v=secVer;cache.clear();const f=boot;boot=false;$("#reload").classList.add("spin");skeleton(f);
+  const wait=new Promise(r=>setTimeout(r,700));
+  const rows=await fetchRows();data=rows.map((r,k)=>r||(secs[k].src?Object.assign([],{fail:1}):data[k]));
+  await wait;while(isOpen||busy)await new Promise(r=>setTimeout(r,200));
+  if(v!==secVer){loading=false;$("#reload").classList.remove("spin");return load()}
+  render();reveal();loading=false;$("#reload").classList.remove("spin")}
+
+const dlg=$("#sec-edit");let draft=[],openIdx=-1,canStore=true;
+const opt=(l,v)=>l.map(([k,t])=>`<option value="${esc(k)}"${String(k)===String(v)?" selected":""}>${esc(t)}</option>`).join("");
+const sel=(k,f,l,v)=>`<select data-k="${k}" data-f="${f}">${opt(l,v)}</select>`;
+function drawEdit(){const top=dlg.scrollTop;
+  dlg.innerHTML=`<h3>Edit home sections</h3><small>Rename sections and choose what each one shows.</small>${draft.map((x,k)=>`<details${k===openIdx?" open":""}><summary>${esc(x.name)}</summary><div class="fl"><label class="w">Name<input data-k="${k}" data-f="name" maxlength="28" value="${esc(x.name)}"></label><label class="w">Provider${sel(k,"src",SRC,x.src)}</label><label>Sort by${sel(k,"sort",SORTS,x.sort)}</label><label>Status${sel(k,"status",STAT,x.status)}</label><label>Format${sel(k,"format",FORM,x.format)}</label><label>Genre${sel(k,"genre",[["","Any genre"],...GEN.map(g=>[g,g])],x.genre)}</label><label>Year<input data-k="${k}" data-f="year" inputmode="numeric" maxlength="4" placeholder="Any" value="${esc(x.year)}"></label><label>Popularity${sel(k,"pop",POPS,x.pop)}</label><div class="ac"><button type="button" data-a="up" data-k="${k}" aria-label="Move up">↑</button><button type="button" data-a="down" data-k="${k}" aria-label="Move down">↓</button><button type="button" data-a="del" data-k="${k}"${draft.length<2?" disabled":""}>Delete</button></div></div></details>`).join("")}<div class="tl"><button type="button" data-a="add"${draft.length>=8?" disabled":""}>+ Add section</button><button type="button" data-a="reset">Reset to default</button></div>${canStore?"":'<p class="warn">This browser can’t save changes, so they reset when you close the app.</p>'}<div class="ft"><button type="button" data-a="cancel">Cancel</button><button type="button" class="pr" data-a="save">Save</button></div>`;
+  dlg.scrollTop=top}
+dlg.addEventListener("input",e=>{const t=e.target,f=t.dataset.f;if(!f)return;const x=draft[+t.dataset.k];if(f==="name"){x.name=t.value;t.closest("details").querySelector("summary").textContent=t.value||"Untitled"}else x[f]=f==="pop"?+t.value:t.value});
+dlg.addEventListener("click",e=>{const b=e.target.closest("button[data-a]");if(!b)return;const a=b.dataset.a,k=+b.dataset.k;
+  if(a==="cancel")return dlg.close();
+  if(a==="save")return commitSecs();
+  if(a==="add"){if(draft.length<8){draft.push(clean({name:"New section",sort:"POPULARITY_DESC"}));openIdx=draft.length-1}}
+  else if(a==="reset"){draft=DEF().map(clean);openIdx=-1}
+  else if(a==="del"){if(draft.length>1){draft.splice(k,1);openIdx=-1}}
+  else if(a==="up"&&k>0){[draft[k-1],draft[k]]=[draft[k],draft[k-1]];openIdx=k-1}
+  else if(a==="down"&&k<draft.length-1){[draft[k+1],draft[k]]=[draft[k],draft[k+1]];openIdx=k+1}
+  drawEdit()});
+function commitSecs(){const next=draft.map(clean);dlg.close();if(JSON.stringify(next)===JSON.stringify(secs))return;
+  secs=next;secVer++;saveSecs();buildHome();data=demoRows();render();if(!loading)load()}
+$("#edit").onclick=()=>{if(isOpen||busy)return;draft=secs.map(x=>({...x}));openIdx=-1;try{localStorage.setItem(SKEY+".t","1");localStorage.removeItem(SKEY+".t");canStore=true}catch(e){canStore=false}drawEdit();dlg.showModal()};
+buildHome();render();load();$("#reload").addEventListener("click",load);
+</script>
+</body>
+</html>
