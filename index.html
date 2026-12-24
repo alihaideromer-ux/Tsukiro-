@@ -7,6 +7,7 @@
 <meta name="claude:search" content="A mobile anime app demo with a shared-element transition. Tap a poster and it glides into the detail page while the page fades in; press back and it flies home. Dark UI with poster rows, tabs and a bottom nav. Similar to Material container transform or iOS hero animation.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Changelog
+  v34: connected the watch page to the shared Yozora Playback SDK; added a green update dot to the version button until it is opened.
   v33: swipe left or right to switch tabs on the title page.
   v32: episode thumbnails now cross-fade in from a skeleton.
   v31: fixed the thin line above the second row in More like this.
@@ -129,7 +130,7 @@ nav .on svg{stroke:#fff}
 #grid .card{max-width:none}#grid .poster{width:100%;height:auto;aspect-ratio:2/3}
 nav{position:fixed;left:0;right:0;bottom:0;max-width:430px;margin:0 auto;z-index:30;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 #home,#page{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}#detail{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
-#ver{background:var(--chip);color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-family:inherit;font-size:11px;font-weight:500;cursor:pointer}
+#ver{position:relative;background:var(--chip);color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-family:inherit;font-size:11px;font-weight:500;cursor:pointer}#ver.has-update::after{content:"";position:absolute;right:-3px;top:-3px;width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 2px var(--bg)}
 #log{width:min(360px,calc(100% - 32px));max-height:75%;box-sizing:border-box;background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:16px;font-size:12px;line-height:1.45;overflow:auto}
 #log::backdrop{background:#000b}
 #log h3{margin:0 0 4px;font-size:15px}#log li{margin:10px 0}#log ul{padding-left:16px}#log small{display:block;color:var(--mut)}
@@ -190,7 +191,7 @@ nav{background:var(--bg)}
 <body>
 <div id="app">
   <div id="home">
-    <header><svg class='logo' aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='32' fill='#17171a'/><mask id='m'><rect width='64' height='64' fill='#fff'/><circle cx='39' cy='25' r='18' fill='#000'/></mask><circle cx='30' cy='34' r='21' fill='#fff' mask='url(#m)'/><path fill='#fff' d='M42 13Q44 23 54 25Q44 27 42 37Q40 27 30 25Q40 23 42 13Z'/></svg>Tsukiro<button id="reload" aria-label="Reload">↻</button><button id="edit" aria-label="Edit home sections">✎</button><button id="ver" type="button">v33</button></header>
+    <header><svg class='logo' aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='32' fill='#17171a'/><mask id='m'><rect width='64' height='64' fill='#fff'/><circle cx='39' cy='25' r='18' fill='#000'/></mask><circle cx='30' cy='34' r='21' fill='#fff' mask='url(#m)'/><path fill='#fff' d='M42 13Q44 23 54 25Q44 27 42 37Q40 27 30 25Q40 23 42 13Z'/></svg>Tsukiro<button id="reload" aria-label="Reload">↻</button><button id="edit" aria-label="Edit home sections">✎</button><button id="ver" type="button">v34</button></header>
     <div id="secs"></div>
   </div>
   <div id="page" hidden></div>
@@ -216,6 +217,7 @@ nav{background:var(--bg)}
 <script>
 const ME="alirajpoot7438@gmail.com",OLD="ali84umer@gmail.com";
 const LOG=[
+["v34","Connected the watch page to the shared Yozora Playback SDK; the version button now shows a green update dot until opened.",ME],
 ["v33","Swipe to switch tabs on the title page.","maliumer55@gmail.com"],
 ["v32","Episode thumbnails now cross-fade in.","maliumer55@gmail.com"],
 ["v31","Fixed the thin line above the second row in More like this.","maliumer55@gmail.com"],
@@ -252,7 +254,7 @@ const LOG=[
 ["v-ease","Smoother far-card open transition.",OLD],
 ["v-compositor","Fixed far-card stutter.",OLD]];
 document.querySelector("#log").innerHTML=`<h3>Tsukiro ${LOG[0][0]}</h3><small>Last edited by ${LOG[0][2]}</small><ul>${LOG.map(([v,t,a])=>`<li><b>${v}</b> ${t}<small>${a||"Account not recorded"}</small></li>`).join("")}</ul><form method="dialog"><button>Close</button></form>`;
-document.querySelector("#ver").onclick=()=>document.querySelector("#log").showModal();
+const verBtn=document.querySelector("#ver");verBtn.textContent=LOG[0][0];try{if(localStorage.getItem("tsukiro_seen_version")!==LOG[0][0])verBtn.classList.add("has-update")}catch(e){verBtn.classList.add("has-update")}verBtn.onclick=()=>{try{localStorage.setItem("tsukiro_seen_version",LOG[0][0])}catch(e){}verBtn.classList.remove("has-update");document.querySelector("#log").showModal()};
 const items=[["ONE PIECE","TV • 1999","#f59e0b,#b91c1c"],["The Apothecary","TV • 2026","#fbbf24,#7c3aed"],["Black Clover","TV • 2026","#ef4444,#111827"],["Exiled Hero","TV • 2026","#94a3b8,#1e293b"],["Iceblade","TV • 2026","#38bdf8,#6366f1"],["Pokémon","TV • 2023","#facc15,#0ea5e9"],["Moonlit","TV • 2025","#f472b6,#4c1d95"],["Skyward","TV • 2024","#34d399,#0f766e"]];
 const $=s=>document.querySelector(s);
 const g=c=>`linear-gradient(160deg,${c})`;
