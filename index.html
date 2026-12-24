@@ -7,6 +7,7 @@
 <meta name="claude:search" content="A mobile anime app demo with a shared-element transition. Tap a poster and it glides into the detail page while the page fades in; press back and it flies home. Dark UI with poster rows, tabs and a bottom nav. Similar to Material container transform or iOS hero animation.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Changelog
+  v51: expose direct subtitle track selection below the player, improve subtitle diagnostics, and pin Playback Engine v0.5.4.
   v50: clarify title discovery versus playback-provider order, show the active playback provider, and rename manual fallback to Next provider.
   v49: pin the fully tested Playback Engine v0.5.3 build after parallel title discovery regression tests.
   v48: parallel title discovery and automatic high-confidence alternate-title matching; pin Playback Engine v0.5.3.
@@ -230,6 +231,8 @@ nav{background:var(--bg)}
 <script>
 const ME="alirajpoot7438@gmail.com",OLD="ali84umer@gmail.com";
 const LOG=[
+["v51","Exposes a direct subtitle selector below the player and pins Playback Engine v0.5.4 with explicit HLS subtitle switching.",ME],
+["v50","Clarifies title discovery versus playback-provider order, shows the active playback provider, and renames manual fallback to Next provider.",ME],
 ["v49","Pins the fully tested Playback Engine v0.5.3 build with faster title discovery and confident alias matching.",ME],
 ["v48","Parallel title discovery and automatic high-confidence alternate-title matching; pins Playback Engine v0.5.3.",ME],
 ["v39","Fixed native fetch binding in the shared Playback Engine so title search works in browsers.",ME],
