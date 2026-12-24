@@ -7,6 +7,7 @@
 <meta name="claude:search" content="A mobile anime app demo with a shared-element transition. Tap a poster and it glides into the detail page while the page fades in; press back and it flies home. Dark UI with poster rows, tabs and a bottom nav. Similar to Material container transform or iOS hero animation.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Changelog
+  v36: fixed ArtPlayer startup by binding continue-watching listeners only after the SDK mounts its video element.
   v35: switched the watch page to the shared ArtPlayer UI adapter and updated the pinned playback SDK to the latest engine release.
   v33: swipe left or right to switch tabs on the title page.
   v32: episode thumbnails now cross-fade in from a skeleton.
@@ -191,7 +192,7 @@ nav{background:var(--bg)}
 <body>
 <div id="app">
   <div id="home">
-    <header><svg class='logo' aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='32' fill='#17171a'/><mask id='m'><rect width='64' height='64' fill='#fff'/><circle cx='39' cy='25' r='18' fill='#000'/></mask><circle cx='30' cy='34' r='21' fill='#fff' mask='url(#m)'/><path fill='#fff' d='M42 13Q44 23 54 25Q44 27 42 37Q40 27 30 25Q40 23 42 13Z'/></svg>Tsukiro<button id="reload" aria-label="Reload">↻</button><button id="edit" aria-label="Edit home sections">✎</button><button id="ver" type="button">v35</button></header>
+    <header><svg class='logo' aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='32' fill='#17171a'/><mask id='m'><rect width='64' height='64' fill='#fff'/><circle cx='39' cy='25' r='18' fill='#000'/></mask><circle cx='30' cy='34' r='21' fill='#fff' mask='url(#m)'/><path fill='#fff' d='M42 13Q44 23 54 25Q44 27 42 37Q40 27 30 25Q40 23 42 13Z'/></svg>Tsukiro<button id="reload" aria-label="Reload">↻</button><button id="edit" aria-label="Edit home sections">✎</button><button id="ver" type="button">v36</button></header>
     <div id="secs"></div>
   </div>
   <div id="page" hidden></div>
