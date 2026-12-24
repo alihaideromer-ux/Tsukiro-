@@ -107,7 +107,7 @@ try{await loadDependency('https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artp
 try{await loadDependency('https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js','hls.js');log('hls.js loaded.');}catch(error){log('hls.js unavailable · native HLS fallback will be used · '+error.message);}
 var sdkBase='https://cdn.jsdelivr.net/gh/alihaideromer-ux/Yozora-Playback-Engine@205c175a5db8f4d31beff19014cfe821efd640b1/';
 try{await loadDependency(sdkBase+'src/core/hls-engine.js','Yozora HLS core');await loadDependency(sdkBase+'src/yozora-playback.js','Yozora Playback SDK');await loadDependency(sdkBase+'src/yozora-stream.js','Yozora Stream Orchestrator');}catch(error){status('Shared playback SDK failed to load · '+error.message,'bad');log(error.message);return;}
-var WORKER='https://yozora-hls-proxy.alihaideromer.workers.dev';
+var WORKER='https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev';
 var params=new URLSearchParams(location.search);
 var title=params.get('title')||'Unknown anime',episode=Number(params.get('episode'))||1,season=Number(params.get('season'))||1,episodeName=params.get('name')||('Episode '+episode),tmdbId=params.get('tmdbId')||'',poster=params.get('poster')||'',directAniListId=Number(params.get('anilistId'))||0;
 var progressKey="tsukiro_continue_watching_v1",progressId=(tmdbId||title.toLowerCase().replace(/[^a-z0-9]+/g,"-"))+"_"+season+"_"+episode;
