@@ -110,7 +110,7 @@ nav{z-index:11}#detail{padding-bottom:64px;box-sizing:border-box}
 .dtabs button[aria-selected=true]{color:var(--fg);border-bottom-color:#fff}
 .pane{padding:12px 0 24px;transition:opacity .4s}#detail.loading .pane{opacity:0}
 #ds{margin:0 14px;color:var(--mut);font-size:12px;line-height:1.55}.g{flex-wrap:wrap}
-.ep{display:flex;gap:10px;padding:6px 14px;align-items:center;font-size:12px}
+.ep{display:flex;gap:10px;padding:6px 14px;align-items:center;font-size:12px;color:inherit;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}.ep:active{background:var(--chip)}.watch{cursor:pointer}
 .ep .th{flex:0 0 104px;height:58px;border-radius:6px;background:var(--chip);overflow:hidden}
 .ep .th.wait{background:linear-gradient(100deg,#141418 30%,#26262e 50%,#141418 70%);background-size:300% 100%;animation:sh 1.2s linear infinite}
 .ep .th img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s ease}.ep .th img.on{opacity:1}
@@ -413,6 +413,7 @@ function thumb(th,u){
   im.onload=()=>{im.classList.add("on");setTimeout(done,600)};im.onerror=()=>{im.remove();done()};
   th.append(im);im.src=u;
 }
+function watchUrl(it,n,name){const q=new URLSearchParams({title:it.title||"Anime",episode:String(n||1),name:String(name||("Episode "+(n||1)))});if(it.id&&it.id[0]==="a")q.set("anilistId",it.id.slice(1));if(it.tm&&it.tm.id)q.set("tmdbId",String(it.tm.id));if(it.tm&&it.tm.type)q.set("tmdbType",it.tm.type);return "watch.html?"+q.toString()}
 async function episodes(it){
   const box=$("#p1");box.innerHTML='<p class="note">Loading episodes…</p>';
   let list=[];
@@ -420,8 +421,8 @@ async function episodes(it){
   else if(it.id[0]!=="d")try{const j=await zip(it);list=Object.entries(j.episodes||{}).filter(([n])=>/^\d+$/.test(n)).sort((a,b)=>a[0]-b[0]).map(([n,e])=>({n,t:e.title?.en||e.title?.["x-jat"],img:e.image,d:e.airdate}))}catch(e){}
   if(shown!==it)return;
   box.innerHTML=list.length?"":'<p class="note">No episode list available for this title.</p>';
-  list.forEach(e=>{box.insertAdjacentHTML("beforeend",`<div class="ep"><div class="th"></div><div>${e.n}. ${esc(e.t||"Episode "+e.n)}<small>${esc(e.d||"")}</small></div></div>`);
-    if(e.img)thumb(box.lastElementChild.firstElementChild,e.img)});
+  list.forEach(e=>{const row=document.createElement("a");row.className="ep";row.href=watchUrl(it,e.n,e.t||"Episode "+e.n);row.setAttribute("aria-label","Play "+it.title+" episode "+e.n);row.innerHTML=`<div class="th"></div><div>${e.n}. ${esc(e.t||"Episode "+e.n)}<small>${esc(e.d||"")}</small></div>`;box.append(row);
+    if(e.img)thumb(row.firstElementChild,e.img)});
 }
 async function similar(it){
   const box=$("#p2"),t0=Date.now();box.innerHTML=`<div class="skgrid" aria-label="Loading">${'<div class="sim sk"><div class="poster"></div><b></b></div>'.repeat(9)}</div>`;
@@ -612,6 +613,7 @@ async function close(){
 document.addEventListener("pointerdown",e=>{const c=e.target.closest(".card:not(.sk)");if(c)logo(data[c.dataset.r][c.dataset.i])});
 document.addEventListener("click",e=>{const c=e.target.closest(".card");if(c&&!c.classList.contains("sk")&&!isOpen)open(c)});
 $("#back").addEventListener("click",()=>trail.length?goBack():close());
+$(".watch").addEventListener("click",()=>{if(shown)location.href=watchUrl(shown,1,"Episode 1")});
 document.querySelectorAll(".dtabs button").forEach(b=>b.onclick=()=>swapTab(b.dataset.t));
 // Swipe left or right anywhere from the tab bar down to change tabs.
 let tx=null,ty=0;
