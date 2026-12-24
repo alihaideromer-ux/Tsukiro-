@@ -7,6 +7,7 @@
 <meta name="claude:search" content="A mobile anime app demo with a shared-element transition. Tap a poster and it glides into the detail page while the page fades in; press back and it flies home. Dark UI with poster rows, tabs and a bottom nav. Similar to Material container transform or iOS hero animation.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Changelog
+  v37: moved title search and provider fallback into the shared Playback Engine so both apps use one streaming workflow.
   v36: fixed ArtPlayer startup by binding continue-watching listeners only after the SDK mounts its video element.
   v35: switched the watch page to the shared ArtPlayer UI adapter and updated the pinned playback SDK to the latest engine release.
   v33: swipe left or right to switch tabs on the title page.
@@ -218,6 +219,9 @@ nav{background:var(--bg)}
 <script>
 const ME="alirajpoot7438@gmail.com",OLD="ali84umer@gmail.com";
 const LOG=[
+["v37","Moved title search, selected-anime identity and provider fallback into the shared Playback Engine so Yozora and Tsukiro use one streaming workflow.",ME],
+["v36","Fixed ArtPlayer startup by binding continue-watching listeners only after the SDK mounts its video element.",ME],
+["v35","Switched the watch page to the shared ArtPlayer UI adapter and pinned the Playback Engine release.",ME],
 ["v34","Connected the watch page to the shared Yozora Playback SDK; the version button now shows a green update dot until opened.",ME],
 ["v33","Swipe to switch tabs on the title page.","maliumer55@gmail.com"],
 ["v32","Episode thumbnails now cross-fade in.","maliumer55@gmail.com"],
