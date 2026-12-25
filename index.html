@@ -686,7 +686,7 @@ let discoverySdkLoad=null;
 const DISCOVERY_WORKER="https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev";
 function ensureDiscoverySdk(){
   if(window.YozoraStreamOrchestrator)return Promise.resolve();
-  if(!discoverySdkLoad)discoverySdkLoad=new Promise((resolve,reject)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/gh/alihaideromer-ux/Yozora-Playback-Engine@e076bd54a075c8283892c83c2cbe574044a854e6/src/yozora-stream.js";s.async=true;s.onload=()=>window.YozoraStreamOrchestrator?resolve():reject(new Error("Yozora discovery SDK did not initialize"));s.onerror=()=>reject(new Error("Yozora discovery SDK failed to load"));document.head.appendChild(s)});
+  if(!discoverySdkLoad)discoverySdkLoad=new Promise((resolve,reject)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/gh/alihaideromer-ux/Yozora-Playback-Engine@b207789ad10e9a27084b38113263a20e1321860a/src/yozora-stream.js";s.async=true;s.onload=()=>window.YozoraStreamOrchestrator?resolve():reject(new Error("Yozora discovery SDK did not initialize"));s.onerror=()=>reject(new Error("Yozora discovery SDK failed to load"));document.head.appendChild(s)});
   return discoverySdkLoad;
 }
 async function bilingualExplore(query){
