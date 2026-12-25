@@ -104,7 +104,7 @@ async function loadDependency(src,label){return new Promise(function(resolve,rej
 try{await loadDependency('https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js','ArtPlayer');}catch(error){status('ArtPlayer failed to load · '+error.message,'bad');log(error.message);return;}
 try{await loadDependency('https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js','hls.js');log('hls.js loaded.');}catch(error){log('hls.js unavailable · native HLS fallback will be used · '+error.message);}
 // Playback Engine v0.6.0 · immutable commit pin.
-var sdkBase='https://cdn.jsdelivr.net/gh/alihaideromer-ux/Yozora-Playback-Engine@9c3f9b96cf78de659849b5c0330afd0507527fce/';;
+var sdkBase='https://cdn.jsdelivr.net/gh/alihaideromer-ux/Yozora-Playback-Engine@e088fdb6e66c0a0bf191513df46953df49cf1fc6/';;
 try{await loadDependency(sdkBase+'src/core/hls-engine.js','Yozora HLS core');await loadDependency(sdkBase+'src/yozora-playback.js','Yozora Playback SDK');await loadDependency(sdkBase+'src/yozora-stream.js','Yozora Stream Orchestrator');}catch(error){status('Shared playback SDK failed to load · '+error.message,'bad');log(error.message);return;}
 var WORKER='https://yozora-hls-proxy-staging.alihaideromer.workers.dev';
 var params=new URLSearchParams(location.search);
