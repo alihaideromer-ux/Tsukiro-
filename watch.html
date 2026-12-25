@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050505">
+<title>Tsukiro · Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#050505;--fg:#f4f4f5;--mut:#92929b;--line:#29292f;--panel:#101014}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif;min-height:100vh}
+main{width:min(100%,920px);margin:auto;padding:16px 16px calc(28px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:12px;margin-bottom:18px}.back{border:1px solid var(--line);background:#151519;color:#fff;border-radius:50%;width:38px;height:38px;font-size:18px}
+.brand{font-size:18px;font-weight:800;letter-spacing:.08em}.brand span{color:#888}
+h1{font-size:clamp(19px,4vw,27px);margin:12px 0 4px}.sub{font-size:12px;color:var(--mut);margin:0 0 16px}
+.screen{position:relative;background:#000;border:1px solid var(--line);border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
+video{width:100%;height:100%;background:#000;object-fit:contain}.empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:22px;color:var(--mut);font-size:13px;gap:8px;pointer-events:none}.empty b{color:#fff;font-size:15px}
+.track-controls{display:flex!important;flex-wrap:wrap;gap:9px;margin:12px 0 18px;position:relative;z-index:2;visibility:visible!important;opacity:1!important}.track-controls label{display:flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:11px;color:var(--mut)}
+select,button{font:inherit}select{max-width:160px;background:#19191e;color:#fff;border:1px solid #393941;border-radius:6px;padding:6px;font-size:11px}
+.panel{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px;margin-top:12px}
+.panel h2{font-size:13px;margin:0 0 10px}.row{display:flex;gap:8px;flex-wrap:wrap}
+input{flex:1;min-width:180px;background:#08080a;color:#fff;border:1px solid #34343b;border-radius:8px;padding:11px;font-size:13px}
+button.action{border:1px solid #eee;background:#f4f4f5;color:#050505;border-radius:8px;padding:10px 14px;font-weight:700;font-size:12px}
+button.secondary{border:1px solid var(--line);background:#19191e;color:#fff;border-radius:8px;padding:9px 12px;font-size:12px}
+.results{display:grid;gap:7px;margin-top:10px}.result{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:#09090c;color:#fff;border-radius:8px;padding:10px 12px;font-size:12px}.result small{color:var(--mut);display:block;margin-top:3px}.result strong{font-size:12px}
+.status{font-size:12px;color:var(--mut);line-height:1.5;min-height:20px}.status.bad{color:#fca5a5}.status.good{color:#86efac}
+.source-list{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.source-list button{border:1px solid var(--line);background:#19191e;color:#eee;border-radius:7px;padding:7px 10px;font-size:11px}
+.log{max-height:120px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.5 ui-monospace,monospace;color:#999;border-top:1px solid var(--line);margin-top:12px;padding-top:9px}
+.note{font-size:11px;line-height:1.5;color:var(--mut);margin:8px 0 0}
+.yozora-playback__status{display:none!important}.screen>.yozora-playback{width:100%;height:100%}.screen .yozora-playback__screen{height:100%;aspect-ratio:auto}.screen .art-video-player{width:100%;height:100%}
+@media(min-width:700px){main{padding-top:24px}.screen{max-height:520px}}</style>
+
+</head>
+<body>
+<main>
+<header><button class="back" id="back" aria-label="Go back">‹</button><div class="brand">TSUKIRO<span> / PLAYER</span></div></header>
+<h1 id="episodeTitle">Loading episode…</h1><p class="sub" id="seriesTitle">Connecting to streaming providers</p>
+<div class="screen" id="playerMount"><div class="empty" id="empty"><b>Preparing stream</b><span>Finding the episode source…</span></div></div>
+<div class="track-controls" id="trackControls" aria-label="Playback track controls">
+<label>Quality <select id="quality" aria-label="Video quality"><option value="-1">Auto</option></select></label>
+<label>Audio <select id="audio" aria-label="Audio track"><option value="-1">Default</option></select></label>
+<label>Subtitles <select id="subtitles" aria-label="Subtitle track"><option value="-1">Off</option></select></label>
+<label>Speed <select id="speed"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>1.75</option><option>2</option></select></label>
+</div>
+<section class="panel">
+<h2>Episode source</h2>
+<div class="row"><button class="action" id="sub">Find Sub</button><button class="secondary" id="dub">Find Dub</button><button class="secondary" id="retry">Retry lookup</button><button class="secondary" id="alternate">Next provider</button></div>
+<div class="status" id="status" role="status">Starting player…</div>
+<div class="source-list" id="sources"></div>
+<div class="note" id="matchNote">Playback order: MegaPlay → Xanime → AnimeParadise.</div><div class="note" id="discoveryNote">Title discovery: Xanime, AnimeParadise, Kitsu and AniList are searched in parallel. This does not determine playback order.</div>
+</section>
+<section class="panel">
+<h2>Choose a title match</h2>
+<div class="row"><input id="search" type="search" autocomplete="off" placeholder="Search across streaming providers"><button class="secondary" id="searchBtn">Search</button></div>
+<div class="results" id="results"></div>
+</section>
+<section class="panel"><div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">Playback diagnostics</h2><div class="row"><button class="secondary" id="pauseLog" type="button">Pause log</button><button class="secondary" id="copyLog" type="button">Copy log</button></div></div><div class="log" id="log"></div><div class="note" id="logStatus">Live diagnostics · newest messages appear first.</div></section>
+</main>
+<script>
+(function(){
+  window.__YOZORA_WATCH_BOOTSTRAP__ = true;
+  window.addEventListener('error', function(event){
+    var statusNode = document.getElementById('status');
+    var logNode = document.getElementById('log');
+    var detail = 'Page JavaScript error · ' + (event.message || 'unknown error') +
+      (event.lineno ? ' · line ' + event.lineno : '') +
+      (event.colno ? ':' + event.colno : '');
+    if (statusNode) { statusNode.textContent = detail; statusNode.className = 'status bad'; }
+    if (logNode) logNode.textContent = detail + '\n' + logNode.textContent;
+  });
+  document.addEventListener('click', function(event){
+    var back = event.target && event.target.closest ? event.target.closest('#back') : null;
+    if (back) {
+      event.preventDefault();
+      if (history.length > 1) history.back();
+      else location.href = 'index.html';
+    }
+  }, true);
+})();
+</script>
+<script>
+document.addEventListener('DOMContentLoaded',async function(){
+(async function(){
+'use strict';
+var $=function(id){return document.getElementById(id);};
+window.addEventListener('error',function(event){
+  var message='Player startup error · '+(event.message||'script failed to load');
+  var node=document.getElementById('status');
+  if(node){node.textContent=message;node.className='status bad';}
+  var logNode=document.getElementById('log');
+  if(logNode)logNode.textContent=message+'\\n'+logNode.textContent;
+});
+window.addEventListener('unhandledrejection',function(event){
+  var reason=event.reason&&event.reason.message?event.reason.message:String(event.reason||'unknown rejection');
+  var message='Player startup rejection · '+reason;
+  var node=document.getElementById('status');
+  if(node){node.textContent=message;node.className='status bad';}
+  var logNode=document.getElementById('log');
+  if(logNode)logNode.textContent=message+'\\n'+logNode.textContent;
+});
+async function loadDependency(src,label){return new Promise(function(resolve,reject){var script=document.createElement('script'),done=false,timer=setTimeout(function(){if(done)return;done=true;script.remove();reject(new Error(label+' timed out after 10 seconds'));},10000);script.src=src;script.async=true;script.onload=function(){if(done)return;done=true;clearTimeout(timer);resolve(true);};script.onerror=function(){if(done)return;done=true;clearTimeout(timer);reject(new Error(label+' failed to load'));};document.head.appendChild(script);});}
+try{await loadDependency('https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js','ArtPlayer');}catch(error){status('ArtPlayer failed to load · '+error.message,'bad');log(error.message);return;}
+try{await loadDependency('https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js','hls.js');log('hls.js loaded.');}catch(error){log('hls.js unavailable · native HLS fallback will be used · '+error.message);}
+var sdkBase='https://cdn.jsdelivr.net/gh/alihaideromer-ux/Yozora-Playback-Engine@a669b353e01b735ba658036c5433dd519bceee7c/';
+try{await loadDependency(sdkBase+'src/core/hls-engine.js','Yozora HLS core');await loadDependency(sdkBase+'src/yozora-playback.js','Yozora Playback SDK');await loadDependency(sdkBase+'src/yozora-stream.js','Yozora Stream Orchestrator');}catch(error){status('Shared playback SDK failed to load · '+error.message,'bad');log(error.message);return;}
+var WORKER='https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev';
+var params=new URLSearchParams(location.search);
+var title=params.get('title')||'Unknown anime',episode=Number(params.get('episode'))||1,season=Number(params.get('season'))||1,episodeName=params.get('name')||('Episode '+episode),tmdbId=params.get('tmdbId')||'',poster=params.get('poster')||'',directAniListId=Number(params.get('anilistId'))||0;
+var progressKey="tsukiro_continue_watching_v1",progressId=(tmdbId||title.toLowerCase().replace(/[^a-z0-9]+/g,"-"))+"_"+season+"_"+episode;
+$('status').textContent='Initializing player…';
+function readProgress(){try{var a=JSON.parse(localStorage.getItem(progressKey)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
+function savedProgress(){return readProgress().find(function(x){return x.key===progressId;})||null}
+var resumeEntry=savedProgress(),resumeAt=resumeEntry&&resumeEntry.position>5?Number(resumeEntry.position):0,lastSavedAt=0;
+function saveProgress(){var v=player&&player.getVideo?player.getVideo():null;if(!v)return;var position=Number(v.currentTime)||0,duration=Number(v.duration)||0;if(!duration||!isFinite(duration)||position<1)return;var list=readProgress().filter(function(x){return x.key!==progressId;});if(position/duration>=0.92){try{localStorage.setItem(progressKey,JSON.stringify(list))}catch(e){}return}list.unshift({key:progressId,tmdbId:tmdbId,title:title,season:season,episode:episode,episodeName:episodeName,poster:poster,position:Math.floor(position),duration:Math.floor(duration),updatedAt:Date.now()});try{localStorage.setItem(progressKey,JSON.stringify(list.slice(0,20)))}catch(e){}}
+function formatTime(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));var h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return h?h+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"):m+":"+String(s).padStart(2,"0")}
+var selected=null,player=null,stream=null,mode='sub',lookupSeq=0;
+$('episodeTitle').textContent=episodeName;
+$('seriesTitle').textContent=title+' · Season '+season+' · Episode '+episode;
+$('search').value=title;
+function status(message,kind){$('status').textContent=message;$('status').className='status '+(kind||'');}
+
+async function checkWorker(){
+ try{
+  var response=await fetch(WORKER+'/health',{mode:'cors',credentials:'omit',cache:'no-store'});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  var data=await response.json();
+  if(data.status!=='ok')throw new Error('unexpected health response');
+  log('Worker reachable · '+data.status+' · '+(data.service||'Yozora HLS Proxy Worker'));
+  return data;
+ }catch(error){
+  log('Worker health check failed · '+error.message);
+  return null;
+ }
+}
+
+var logPaused=false;function log(message){if(logPaused)return;var t=new Date().toLocaleTimeString();$('log').textContent=(t+'  '+message+'\n'+$('log').textContent).slice(0,12000);}
+
+function escapeHtml(s){return String(s||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function renderTitleResults(items){
+  $('results').innerHTML=(items||[]).map(function(x,i){var meta=x.id?'AniList '+x.id:(x.provider||'Provider')+' title match';if(x.malId)meta+=' · MAL '+x.malId;return '<button class="result" type="button" data-result="'+i+'"><span><strong>'+escapeHtml(x.title)+'</strong><small>'+escapeHtml(meta)+'</small></span><span>Choose ›</span></button>';}).join('');
+  $('results').querySelectorAll('[data-result]').forEach(function(button){button.addEventListener('click',function(){choose(items[Number(button.dataset.result)]);});});
+}
+function choose(item){
+  if(!stream)return;
+  try{stream.select(item);resolve();}
+  catch(error){status(error.message,'bad');log('Selection error · '+error.message);}
+}
+function searchTitles(query,auto){
+  if(!stream)return Promise.resolve({error:new Error('Shared stream orchestrator is not ready.')});
+  return stream.search(query,{autoSelect:!!auto}).then(function(result){
+    if(result&&result.selected){selected=result.selected;resolve();}
+    return result;
+  });
+}
+function resolve(){
+  if(!stream||!selected){status('Search and select a valid anime title first.','bad');return Promise.resolve();}
+  stream.setMode(mode);
+  return stream.resolve();
+}
+function resolveAlternate(){
+  if(!stream||!selected){status('Select a valid anime title before trying the next provider.','bad');return Promise.resolve();}
+  stream.setMode(mode);
+  log('Manual fallback requested · moving to the next provider in the configured order.');
+  return stream.resolveAlternate();
+}
+
+function updateLevels(levels){var q=$('quality');q.innerHTML='<option value="-1">Auto</option>';(levels||[]).forEach(function(x,i){var o=document.createElement('option');o.value=String(i);o.textContent=(x.height?x.height+'p':Math.round((x.bitrate||0)/1000)+' kbps');q.appendChild(o);});}
+function updateTracks(data){var a=$('audio'),s=$('subtitles');a.innerHTML='<option value="-1">Default</option>';s.innerHTML='<option value="-1">Off</option>';
+ (data.audio||[]).forEach(function(x){var o=document.createElement('option');o.value=String(x.index);o.textContent=x.name||x.lang||('Audio '+(x.index+1));a.appendChild(o);});
+ (data.subtitles||[]).forEach(function(x){var o=document.createElement('option');o.value=x.key||('hls:'+x.index);o.textContent=x.name||x.lang||('Subtitle '+(x.index+1));s.appendChild(o);});
+ s.disabled=!(data.subtitles||[]).length;
+ log('Subtitle tracks available · '+(data.subtitles||[]).map(function(x){return x.name||x.lang||x.key;}).join(', '));
+}
+if(typeof window.YozoraPlayback!=='function'){status('Shared playback SDK failed to load. Refresh this page and check the script requests.','bad');log('Startup error · window.YozoraPlayback is unavailable.');return;}
+player=new window.YozoraPlayback({container:$('playerMount'),proxyBase:WORKER+'/proxy/stream',artplayerOptions:{theme:'#fff',setting:true,playbackRate:true,fullscreen:true,fullscreenWeb:true,pip:true,moreVideoAttr:{playsInline:true,preload:'metadata'}},injectStyles:true,onState:function(message,kind){if(message)log(message);},onEvent:function(type,data){if(type==='hls-error'){var response=data.response||{},frag=data.frag||{};log('HLS '+(data.fatal?'fatal':'nonfatal')+' · '+(data.details||data.type||'unknown')+' · HTTP '+(response.code||response.status||'unknown')+' · '+(data.url||frag.url||'URL unavailable'));if(frag.sn!==null&&frag.sn!==undefined)log('Fragment · sequence '+frag.sn+' · level '+frag.level+' · type '+(frag.type||'unknown'));if(response.text)log('Fragment response · '+String(response.text).slice(0,350));}if(type==='engine')log('Playback engine: '+data.name);if(type==='source-failover')log('Trying backup source '+data.index+'/'+data.total);if(type==='failover-exhausted'){log('Current provider playback failed · trying next provider.');if(stream&&typeof stream.resolveNextProvider==='function'){stream.resolveNextProvider('previous provider playback failed').then(function(result){if(result&&result.error)status('All providers failed.','bad');}).catch(function(error){log('Provider failover error · '+error.message);});}else status('All available sources failed.','bad');}if(type==='external-subtitle-error')log('External subtitle failed to load · '+(data.label||'unknown language')+' · '+(data.url||'URL unavailable'));if(type==='external-subtitle-loaded')log('External subtitle loaded · '+(data.label||'unknown language'));if(type==='external-subtitle-probe')log('Subtitle URL response · '+(data.label||'unknown language')+' · HTTP '+data.status+' · '+(data.contentType||'unknown content type'));if(type==='external-subtitle-probe-error')log('Subtitle URL probe failed · '+(data.label||'unknown language')+' · '+(data.message||'network error'));if(type==='subtitle-selection'){log('Subtitle selection requested · '+(data.label||data.kind||'track')+(data.trackIndex!==undefined?' · track '+data.trackIndex:''));}if(type==='subtitle-track-switched'){if(Number(data.id)<0){log('HLS subtitles disabled · external subtitle mode or Off.');}else{var switchedName=data.name||data.lang||('Track '+data.id);log('HLS subtitle track switched · '+switchedName+' · track '+data.id);$('subtitles').value='hls:'+data.id;status('HLS subtitle track selected · '+switchedName,'good');}}if(type==='subtitle-track-loaded'){log('HLS subtitle track loaded · track '+data.id);}if(type==='subtitle-selection-error'){var subtitleError='Subtitle selection failed · '+(data.reason||'unknown reason');log(subtitleError);status(subtitleError,'bad');}if(type==='manifest-failed'){var response=data.response||{},detail=response.data||response.text||response.responseText||'';if(typeof detail!=='string'){try{detail=JSON.stringify(detail);}catch(e){detail='';}}log('Manifest diagnostic · '+JSON.stringify({status:data.status,details:data.details,response:response}).slice(0,1400));if(detail){var diagnostic;try{diagnostic=JSON.parse(detail);}catch(e){diagnostic=null;}if(diagnostic&&diagnostic.upstreamBodyPreview){log('Upstream CDN · HTTP '+(diagnostic.status||data.status||'')+' · '+(diagnostic.upstreamHost||'unknown host'));log('CDN response · '+String(diagnostic.upstreamBodyPreview).replace(/\\s+/g,' ').slice(0,420));}else{log('Upstream response · '+String(detail).replace(/\\s+/g,' ').slice(0,420));}}}},onLevels:updateLevels,onTracks:updateTracks});
+player.mount($('playerMount'));var video=player.getVideo();if(video){video.addEventListener("timeupdate",function(){if(Date.now()-lastSavedAt>5000){lastSavedAt=Date.now();saveProgress();}});}else{log("Progress tracking unavailable · SDK video element not found.");}
+
+stream=new window.YozoraStreamOrchestrator({workerBase:WORKER,episode:episode,mode:mode,resumeAt:resumeAt,sessionKey:'tsukiro_playback_session_v1_'+progressId,sessionTtlMs:6*60*60*1000,restoreSession:true,onState:function(message,kind){status(message,kind);},onLog:function(message){log(message);},onResults:function(items){renderTitleResults(items);},onSelected:function(item){selected=item;title=item.title;progressId=(tmdbId||title.toLowerCase().replace(/[^a-z0-9]+/g,"-"))+"_"+season+"_"+episode;resumeEntry=savedProgress();resumeAt=resumeEntry&&resumeEntry.position>5?Number(resumeEntry.position):0;stream.resumeAt=resumeAt;$('search').value=item.title;$('sub').disabled=false;$('dub').disabled=false;var identity=item.id?'AniList '+item.id:(item.provider||'Provider')+' title match';$('matchNote').textContent='Title match: '+item.title+' · '+identity+(item.path?' · '+item.path:'');$('discoveryNote').textContent='Title discovery complete · matching sources are separate from playback-provider order.';$('seriesTitle').textContent=title+' · Season '+season+' · Episode '+episode;},onSources:function(sources,detail){player.load(sources,{startTime:detail.resumeAt});$('empty').style.display='none';$('sources').innerHTML=sources.map(function(source,i){var label=detail.provider+' source '+(i+1);try{label=new URL(source.url).hostname;}catch(error){}return '<button type="button" data-source="'+i+'">'+escapeHtml(label)+'</button>';}).join('');$('sources').querySelectorAll('[data-source]').forEach(function(button){button.addEventListener('click',function(){player.load(sources[Number(button.dataset.source)]);});});$('matchNote').textContent='Now playing: '+detail.provider+' · '+sources.length+' source(s) · '+detail.selected.title;$('discoveryNote').textContent='Playback order: MegaPlay → Xanime → AnimeParadise. The active source above confirms which provider supplied this stream.';log('Active playback provider · '+detail.provider+' · episode '+episode+' · '+sources.length+' source(s).');},onError:function(error){log('Stream orchestration error · '+error.message);}});
+
+window.addEventListener("pagehide",saveProgress);
+document.addEventListener("visibilitychange",function(){if(document.hidden)saveProgress();});
+$('pauseLog').addEventListener('click',function(){logPaused=!logPaused;this.textContent=logPaused?'Resume log':'Pause log';$('logStatus').textContent=logPaused?'Log paused · playback continues normally.':'Live diagnostics · newest messages appear first.';});
+$('copyLog').addEventListener('click',async function(){var content=$('log').textContent||'No diagnostic messages captured.';try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(content);}else{var area=document.createElement('textarea');area.value=content;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.focus();area.select();var ok=document.execCommand('copy');area.remove();if(!ok)throw new Error('Clipboard permission unavailable');}$('logStatus').textContent='Complete visible log copied. Paste it into this chat.';}catch(error){$('logStatus').textContent='Copy blocked by browser. Long-press the log text and choose Select all, then Copy.';}});
+$('quality').addEventListener('change',function(){player.setQuality(Number(this.value));});
+$('audio').addEventListener('change',function(){player.setAudioTrack(Number(this.value));});
+$('subtitles').addEventListener('change',function(){var option=this.options[this.selectedIndex];var label=option?option.textContent:this.value;player.setSubtitleTrack(this.value);log('Subtitle selection requested from page control · '+label+' · '+this.value);status(this.value==='-1'?'Subtitles turned off · waiting for player confirmation.':'Applying subtitle track · '+label,'');});
+$('speed').addEventListener('change',function(){ player.getVideo().playbackRate=Number(this.value);});
+$('sub').disabled=true;$('dub').disabled=true;
+$('sub').addEventListener('click',function(){if(!selected){status('Title search has not completed. Retry the title search first.','bad');return;}mode='sub';resolve();});
+$('dub').addEventListener('click',function(){if(!selected){status('Title search has not completed. Retry the title search first.','bad');return;}mode='dub';resolve();});
+$('retry').addEventListener('click',function(){if(selected)resolve();else searchTitles($('search').value||title,false);});
+$('alternate').addEventListener('click',function(){resolveAlternate();});
+$('searchBtn').addEventListener('click',function(){searchTitles($('search').value,false);});
+$('search').addEventListener('keydown',function(e){if(e.key==='Enter')searchTitles(this.value,false);});
+checkWorker();stream.restoreSession().then(function(result){if(result&&result.restored){mode=stream.mode;log('Session restore complete · skipped title discovery.');return;}log('No reusable playback session · starting normal title discovery.');return searchTitles(title,true);}).catch(function(error){log('Session restore failed · '+error.message+' · starting normal title discovery.');return searchTitles(title,true);});
+})();
+});
+</script>
+</body>
+</html>

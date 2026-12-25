@@ -7,6 +7,25 @@
 <meta name="claude:search" content="A mobile anime app demo with a shared-element transition. Tap a poster and it glides into the detail page while the page fades in; press back and it flies home. Dark UI with poster rows, tabs and a bottom nav. Similar to Material container transform or iOS hero animation.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Changelog
+  v55: recover a saved playback session through remaining providers before title discovery; pin Playback Engine v0.5.7.
+  v54: restore the last successful playback session through the shared engine, skipping title discovery on refresh.
+  v53: distinguish external subtitle failures from HLS track switches and expose subtitle URL HTTP diagnostics.
+  v52: make the subtitle selector visibly accessible outside ArtPlayer, validate HLS track selection, and report the actual track-switch event.
+  v51: expose direct subtitle track selection below the player, improve subtitle diagnostics, and pin Playback Engine v0.5.4.
+  v50: clarify title discovery versus playback-provider order, show the active playback provider, and rename manual fallback to Next provider.
+  v49: pin the fully tested Playback Engine v0.5.3 build after parallel title discovery regression tests.
+  v48: parallel title discovery and automatic high-confidence alternate-title matching; pin Playback Engine v0.5.3.
+  v47: clarify the distinction between title-discovery order and playback-provider priority in the watch page.
+  v46: pin Playback Engine v0.5.2 with a longer MegaPlay timeout for its expanded Anikoto catalogue lookup.
+  v45: pin Playback Engine v0.5.1 with a longer AnimeParadise timeout budget so its three-stage REST resolver can complete.
+  v44: point the watch page at the new Cloudflare Worker preview with MegaPlay's expanded catalog resolver and media headers.
+  v43: pin the tested Playback Engine v0.5.0 build and connect manifest/source exhaustion to automatic provider switching.
+  v42: MegaPlay is now the primary provider; failed MegaPlay playback automatically advances to Xanime, then AnimeParadise.
+  v41: clear previous title matches immediately when a new search starts, and pin the latest shared engine update.
+  v40: title discovery now checks Xanime first, then AnimeParadise, Kitsu and AniList; the watch page uses the shared multi-provider engine.
+  v39: fixed native fetch binding in the shared Playback Engine so title search works in browsers.
+  v36: fixed ArtPlayer startup by binding continue-watching listeners only after the SDK mounts its video element.
+  v35: switched the watch page to the shared ArtPlayer UI adapter and updated the pinned playback SDK to the latest engine release.
   v33: swipe left or right to switch tabs on the title page.
   v32: episode thumbnails now cross-fade in from a skeleton.
   v31: fixed the thin line above the second row in More like this.
@@ -110,7 +129,7 @@ nav{z-index:11}#detail{padding-bottom:64px;box-sizing:border-box}
 .dtabs button[aria-selected=true]{color:var(--fg);border-bottom-color:#fff}
 .pane{padding:12px 0 24px;transition:opacity .4s}#detail.loading .pane{opacity:0}
 #ds{margin:0 14px;color:var(--mut);font-size:12px;line-height:1.55}.g{flex-wrap:wrap}
-.ep{display:flex;gap:10px;padding:6px 14px;align-items:center;font-size:12px}
+.ep{display:flex;gap:10px;padding:6px 14px;align-items:center;font-size:12px;color:inherit;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}.ep:active{background:var(--chip)}.watch{cursor:pointer}
 .ep .th{flex:0 0 104px;height:58px;border-radius:6px;background:var(--chip);overflow:hidden}
 .ep .th.wait{background:linear-gradient(100deg,#141418 30%,#26262e 50%,#141418 70%);background-size:300% 100%;animation:sh 1.2s linear infinite}
 .ep .th img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s ease}.ep .th img.on{opacity:1}
@@ -129,7 +148,7 @@ nav .on svg{stroke:#fff}
 #grid .card{max-width:none}#grid .poster{width:100%;height:auto;aspect-ratio:2/3}
 nav{position:fixed;left:0;right:0;bottom:0;max-width:430px;margin:0 auto;z-index:30;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 #home,#page{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}#detail{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
-#ver{background:var(--chip);color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-family:inherit;font-size:11px;font-weight:500;cursor:pointer}
+#ver{position:relative;background:var(--chip);color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-family:inherit;font-size:11px;font-weight:500;cursor:pointer}#ver.has-update::after{content:"";position:absolute;right:-3px;top:-3px;width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 2px var(--bg)}
 #log{width:min(360px,calc(100% - 32px));max-height:75%;box-sizing:border-box;background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:16px;font-size:12px;line-height:1.45;overflow:auto}
 #log::backdrop{background:#000b}
 #log h3{margin:0 0 4px;font-size:15px}#log li{margin:10px 0}#log ul{padding-left:16px}#log small{display:block;color:var(--mut)}
@@ -190,7 +209,7 @@ nav{background:var(--bg)}
 <body>
 <div id="app">
   <div id="home">
-    <header><svg class='logo' aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='32' fill='#17171a'/><mask id='m'><rect width='64' height='64' fill='#fff'/><circle cx='39' cy='25' r='18' fill='#000'/></mask><circle cx='30' cy='34' r='21' fill='#fff' mask='url(#m)'/><path fill='#fff' d='M42 13Q44 23 54 25Q44 27 42 37Q40 27 30 25Q40 23 42 13Z'/></svg>Tsukiro<button id="reload" aria-label="Reload">↻</button><button id="edit" aria-label="Edit home sections">✎</button><button id="ver" type="button">v33</button></header>
+    <header><svg class='logo' aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='32' fill='#17171a'/><mask id='m'><rect width='64' height='64' fill='#fff'/><circle cx='39' cy='25' r='18' fill='#000'/></mask><circle cx='30' cy='34' r='21' fill='#fff' mask='url(#m)'/><path fill='#fff' d='M42 13Q44 23 54 25Q44 27 42 37Q40 27 30 25Q40 23 42 13Z'/></svg>Tsukiro<button id="reload" aria-label="Reload">↻</button><button id="edit" aria-label="Edit home sections">✎</button><button id="ver" type="button">v36</button></header>
     <div id="secs"></div>
   </div>
   <div id="page" hidden></div>
@@ -216,6 +235,18 @@ nav{background:var(--bg)}
 <script>
 const ME="alirajpoot7438@gmail.com",OLD="ali84umer@gmail.com";
 const LOG=[
+["v55","If the saved provider is unavailable, the shared engine tries remaining providers before title discovery; pins Playback Engine v0.5.7.",ME],
+["v54","Restores the previous successful provider and title match through Playback Engine v0.5.6, avoiding full title discovery after refresh.",ME],
+["v51","Exposes a direct subtitle selector below the player and pins Playback Engine v0.5.4 with explicit HLS subtitle switching.",ME],
+["v50","Clarifies title discovery versus playback-provider order, shows the active playback provider, and renames manual fallback to Next provider.",ME],
+["v49","Pins the fully tested Playback Engine v0.5.3 build with faster title discovery and confident alias matching.",ME],
+["v48","Parallel title discovery and automatic high-confidence alternate-title matching; pins Playback Engine v0.5.3.",ME],
+["v39","Fixed native fetch binding in the shared Playback Engine so title search works in browsers.",ME],
+["v38","Restored Worker health checking after shared-engine migration and removed stale video listeners.",ME],
+["v37","Moved title search, selected-anime identity and provider fallback into the shared Playback Engine so Yozora and Tsukiro use one streaming workflow.",ME],
+["v36","Fixed ArtPlayer startup by binding continue-watching listeners only after the SDK mounts its video element.",ME],
+["v35","Switched the watch page to the shared ArtPlayer UI adapter and pinned the Playback Engine release.",ME],
+["v34","Connected the watch page to the shared Yozora Playback SDK; the version button now shows a green update dot until opened.",ME],
 ["v33","Swipe to switch tabs on the title page.","maliumer55@gmail.com"],
 ["v32","Episode thumbnails now cross-fade in.","maliumer55@gmail.com"],
 ["v31","Fixed the thin line above the second row in More like this.","maliumer55@gmail.com"],
@@ -252,7 +283,7 @@ const LOG=[
 ["v-ease","Smoother far-card open transition.",OLD],
 ["v-compositor","Fixed far-card stutter.",OLD]];
 document.querySelector("#log").innerHTML=`<h3>Tsukiro ${LOG[0][0]}</h3><small>Last edited by ${LOG[0][2]}</small><ul>${LOG.map(([v,t,a])=>`<li><b>${v}</b> ${t}<small>${a||"Account not recorded"}</small></li>`).join("")}</ul><form method="dialog"><button>Close</button></form>`;
-document.querySelector("#ver").onclick=()=>document.querySelector("#log").showModal();
+const verBtn=document.querySelector("#ver");verBtn.textContent=LOG[0][0];try{if(localStorage.getItem("tsukiro_seen_version")!==LOG[0][0])verBtn.classList.add("has-update")}catch(e){verBtn.classList.add("has-update")}verBtn.onclick=()=>{try{localStorage.setItem("tsukiro_seen_version",LOG[0][0])}catch(e){}verBtn.classList.remove("has-update");document.querySelector("#log").showModal()};
 const items=[["ONE PIECE","TV • 1999","#f59e0b,#b91c1c"],["The Apothecary","TV • 2026","#fbbf24,#7c3aed"],["Black Clover","TV • 2026","#ef4444,#111827"],["Exiled Hero","TV • 2026","#94a3b8,#1e293b"],["Iceblade","TV • 2026","#38bdf8,#6366f1"],["Pokémon","TV • 2023","#facc15,#0ea5e9"],["Moonlit","TV • 2025","#f472b6,#4c1d95"],["Skyward","TV • 2024","#34d399,#0f766e"]];
 const $=s=>document.querySelector(s);
 const g=c=>`linear-gradient(160deg,${c})`;
@@ -413,6 +444,7 @@ function thumb(th,u){
   im.onload=()=>{im.classList.add("on");setTimeout(done,600)};im.onerror=()=>{im.remove();done()};
   th.append(im);im.src=u;
 }
+function watchUrl(it,n,name){const q=new URLSearchParams({title:it.title||"Anime",episode:String(n||1),name:String(name||("Episode "+(n||1)))});if(it.id&&it.id[0]==="a")q.set("anilistId",it.id.slice(1));if(it.tm&&it.tm.id)q.set("tmdbId",String(it.tm.id));if(it.tm&&it.tm.type)q.set("tmdbType",it.tm.type);return "watch.html?"+q.toString()}
 async function episodes(it){
   const box=$("#p1");box.innerHTML='<p class="note">Loading episodes…</p>';
   let list=[];
@@ -420,8 +452,8 @@ async function episodes(it){
   else if(it.id[0]!=="d")try{const j=await zip(it);list=Object.entries(j.episodes||{}).filter(([n])=>/^\d+$/.test(n)).sort((a,b)=>a[0]-b[0]).map(([n,e])=>({n,t:e.title?.en||e.title?.["x-jat"],img:e.image,d:e.airdate}))}catch(e){}
   if(shown!==it)return;
   box.innerHTML=list.length?"":'<p class="note">No episode list available for this title.</p>';
-  list.forEach(e=>{box.insertAdjacentHTML("beforeend",`<div class="ep"><div class="th"></div><div>${e.n}. ${esc(e.t||"Episode "+e.n)}<small>${esc(e.d||"")}</small></div></div>`);
-    if(e.img)thumb(box.lastElementChild.firstElementChild,e.img)});
+  list.forEach(e=>{const row=document.createElement("a");row.className="ep";row.href=watchUrl(it,e.n,e.t||"Episode "+e.n);row.setAttribute("aria-label","Play "+it.title+" episode "+e.n);row.innerHTML=`<div class="th"></div><div>${e.n}. ${esc(e.t||"Episode "+e.n)}<small>${esc(e.d||"")}</small></div>`;box.append(row);
+    if(e.img)thumb(row.firstElementChild,e.img)});
 }
 async function similar(it){
   const box=$("#p2"),t0=Date.now();box.innerHTML=`<div class="skgrid" aria-label="Loading">${'<div class="sim sk"><div class="poster"></div><b></b></div>'.repeat(9)}</div>`;
@@ -612,6 +644,7 @@ async function close(){
 document.addEventListener("pointerdown",e=>{const c=e.target.closest(".card:not(.sk)");if(c)logo(data[c.dataset.r][c.dataset.i])});
 document.addEventListener("click",e=>{const c=e.target.closest(".card");if(c&&!c.classList.contains("sk")&&!isOpen)open(c)});
 $("#back").addEventListener("click",()=>trail.length?goBack():close());
+$(".watch").addEventListener("click",()=>{if(shown)location.href=watchUrl(shown,1,"Episode 1")});
 document.querySelectorAll(".dtabs button").forEach(b=>b.onclick=()=>swapTab(b.dataset.t));
 // Swipe left or right anywhere from the tab bar down to change tabs.
 let tx=null,ty=0;
