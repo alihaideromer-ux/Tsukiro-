@@ -6,6 +6,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2732%27%20r%3D%2732%27%20fill%3D%27%2317171a%27/%3E%3Cmask%20id%3D%27m%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20fill%3D%27%23fff%27/%3E%3Ccircle%20cx%3D%2739%27%20cy%3D%2725%27%20r%3D%2718%27%20fill%3D%27%23000%27/%3E%3C/mask%3E%3Ccircle%20cx%3D%2730%27%20cy%3D%2734%27%20r%3D%2721%27%20fill%3D%27%23fff%27%20mask%3D%27url%28%23m%29%27/%3E%3Cpath%20fill%3D%27%23fff%27%20d%3D%27M42%2013Q44%2023%2054%2025Q44%2027%2042%2037Q40%2027%2030%2025Q40%2023%2042%2013Z%27/%3E%3C/svg%3E">
 <meta name="claude:search" content="A mobile anime app demo with a shared-element transition. Tap a poster and it glides into the detail page while the page fades in; press back and it flies home. Dark UI with poster rows, tabs and a bottom nav. Similar to Material container transform or iOS hero animation.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050505">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./icons/tsukiro.svg">
 <!-- Changelog
   v55: recover a saved playback session through remaining providers before title discovery; pin Playback Engine v0.5.7.
   v54: restore the last successful playback session through the shared engine, skipping title discovery on refresh.
@@ -723,6 +726,16 @@ function commitSecs(){const next=draft.map(clean);dlg.close();if(JSON.stringify(
   secs=next;secVer++;saveSecs();buildHome();data=demoRows();render();if(!loading)load()}
 $("#edit").onclick=()=>{if(isOpen||busy)return;draft=secs.map(x=>({...x}));openIdx=-1;try{localStorage.setItem(SKEY+".t","1");localStorage.removeItem(SKEY+".t");canStore=true}catch(e){canStore=false}drawEdit();dlg.showModal()};
 buildHome();render();load();$("#reload").addEventListener("click",load);
+</script>
+<script>
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function (error) {
+      console.warn('Tsukiro offline shell registration failed:', error);
+    });
+  });
+})();
 </script>
 </body>
 </html>
