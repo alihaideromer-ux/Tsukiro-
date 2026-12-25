@@ -7,6 +7,7 @@
 <meta name="claude:search" content="A mobile anime app demo with a shared-element transition. Tap a poster and it glides into the detail page while the page fades in; press back and it flies home. Dark UI with poster rows, tabs and a bottom nav. Similar to Material container transform or iOS hero animation.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Changelog
+  v54: restore the last successful playback session through the shared engine, skipping title discovery on refresh.
   v53: distinguish external subtitle failures from HLS track switches and expose subtitle URL HTTP diagnostics.
   v52: make the subtitle selector visibly accessible outside ArtPlayer, validate HLS track selection, and report the actual track-switch event.
   v51: expose direct subtitle track selection below the player, improve subtitle diagnostics, and pin Playback Engine v0.5.4.
@@ -233,6 +234,7 @@ nav{background:var(--bg)}
 <script>
 const ME="alirajpoot7438@gmail.com",OLD="ali84umer@gmail.com";
 const LOG=[
+["v54","Restores the previous successful provider and title match through Playback Engine v0.5.6, avoiding full title discovery after refresh.",ME],
 ["v51","Exposes a direct subtitle selector below the player and pins Playback Engine v0.5.4 with explicit HLS subtitle switching.",ME],
 ["v50","Clarifies title discovery versus playback-provider order, shows the active playback provider, and renames manual fallback to Next provider.",ME],
 ["v49","Pins the fully tested Playback Engine v0.5.3 build with faster title discovery and confident alias matching.",ME],
