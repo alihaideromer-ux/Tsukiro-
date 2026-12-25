@@ -7,6 +7,7 @@
 <meta name="claude:search" content="A mobile anime app demo with a shared-element transition. Tap a poster and it glides into the detail page while the page fades in; press back and it flies home. Dark UI with poster rows, tabs and a bottom nav. Similar to Material container transform or iOS hero animation.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Changelog
+  v56: Explore searches English, Romaji and Japanese through Yozora multilingual identity discovery; watch page pins the matching SDK build.
   v55: recover a saved playback session through remaining providers before title discovery; pin Playback Engine v0.5.7.
   v54: restore the last successful playback session through the shared engine, skipping title discovery on refresh.
   v53: distinguish external subtitle failures from HLS track switches and expose subtitle URL HTTP diagnostics.
@@ -235,6 +236,7 @@ nav{background:var(--bg)}
 <script>
 const ME="alirajpoot7438@gmail.com",OLD="ali84umer@gmail.com";
 const LOG=[
+["v56","Explore now searches English, Romaji and Japanese through shared Yozora identity discovery; results resolve to unified AniList titles.",ME],
 ["v55","If the saved provider is unavailable, the shared engine tries remaining providers before title discovery; pins Playback Engine v0.5.7.",ME],
 ["v54","Restores the previous successful provider and title match through Playback Engine v0.5.6, avoiding full title discovery after refresh.",ME],
 ["v51","Exposes a direct subtitle selector below the player and pins Playback Engine v0.5.4 with explicit HLS subtitle switching.",ME],
@@ -491,8 +493,8 @@ function fill(it){
   $(".g").innerHTML=(it.genres.length?it.genres:tgen.get(it.id)||[]).map(x=>`<span>${esc(x)}</span>`).join("");
   tab("p0");details(it);
 }
-const FIELDS="id title{english romaji} format status seasonYear episodes duration genres description coverImage{extraLarge} bannerImage";
-const fromAni=m=>({id:"a"+m.id,title:m.title.english||m.title.romaji,alt:m.title.romaji,sub:[cap(m.format).toUpperCase(),m.seasonYear].filter(Boolean).join(" • "),art:img(m.coverImage.extraLarge),hero:img(m.bannerImage||m.coverImage.extraLarge),meta:[(m.format||"").replace("_"," "),cap(m.status),m.seasonYear,m.episodes&&m.episodes+" eps",m.duration&&m.duration+"m"],genres:m.genres.slice(0,3),desc:plain(m.description)});
+const FIELDS="id title{english romaji native} synonyms format status seasonYear episodes duration genres description coverImage{extraLarge} bannerImage";
+const fromAni=m=>({id:"a"+m.id,title:m.title.english||m.title.romaji||m.title.native,alt:m.title.romaji||m.title.native,native:m.title.native||"",aliases:[m.title.english,m.title.romaji,m.title.native,...(m.synonyms||[])].filter(Boolean),sub:[cap(m.format).toUpperCase(),m.seasonYear].filter(Boolean).join(" • "),art:img(m.coverImage.extraLarge),hero:img(m.bannerImage||m.coverImage.extraLarge),meta:[(m.format||"").replace("_"," "),cap(m.status),m.seasonYear,m.episodes&&m.episodes+" eps",m.duration&&m.duration+"m"],genres:m.genres.slice(0,3),desc:plain(m.description)});
 async function anilist(list){
   const args=x=>["type:ANIME","isAdult:false","sort:"+x.sort,x.status&&"status:"+x.status,x.format&&"format:"+x.format,x.genre&&"genre:"+JSON.stringify(x.genre),x.year&&"seasonYear:"+x.year,x.pop&&"popularity_greater:"+x.pop].filter(Boolean).join(",");
   const j=await getJSON("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({query:`{${list.map((x,k)=>`s${k}:Page(perPage:12){media(${args(x)}){${FIELDS}}}`).join("")}}`})});
@@ -680,15 +682,33 @@ function cards(list,tap){const g=$("#grid");if(!g)return;data.g=list;queueMicrot
 async function grid(run,tap){const n=++req;$("#grid").innerHTML='<p class="note">Loading…</p>';
   try{const l=await run();if(n===req)cards(l,tap)}catch(e){if(n===req)$("#grid").innerHTML='<p class="note">Couldn’t load. Tap the tab to try again.</p>'}}
 const media=a=>gql(`{Page(perPage:24){media(isAdult:false,${a}){${FIELDS}}}}`).then(d=>d.Page.media.map(fromAni));
+let discoverySdkLoad=null;
+const DISCOVERY_WORKER="https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev";
+function ensureDiscoverySdk(){
+  if(window.YozoraStreamOrchestrator)return Promise.resolve();
+  if(!discoverySdkLoad)discoverySdkLoad=new Promise((resolve,reject)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/gh/alihaideromer-ux/Yozora-Playback-Engine@e076bd54a075c8283892c83c2cbe574044a854e6/src/yozora-stream.js";s.async=true;s.onload=()=>window.YozoraStreamOrchestrator?resolve():reject(new Error("Yozora discovery SDK did not initialize"));s.onerror=()=>reject(new Error("Yozora discovery SDK failed to load"));document.head.appendChild(s)});
+  return discoverySdkLoad;
+}
+async function bilingualExplore(query){
+  await ensureDiscoverySdk();
+  const discovery=new window.YozoraStreamOrchestrator({workerBase:DISCOVERY_WORKER,restoreSession:false});
+  const found=await discovery.search(query,{autoSelect:false});
+  const matches=found&&Array.isArray(found.results)?found.results:[];
+  const ids=[...new Set(matches.map(x=>Number(x.id)||0).filter(Boolean))].slice(0,24);
+  if(!ids.length)return media(`type:ANIME,search:${JSON.stringify(query)}`);
+  const data=await gql(`{Page(perPage:${ids.length}){media(id_in:[${ids.join(",")}],type:ANIME,isAdult:false){${FIELDS}}}}`);
+  const byId=new Map(data.Page.media.map(x=>[Number(x.id),x]));
+  return ids.map(id=>byId.get(id)).filter(Boolean).map(m=>{const item=fromAni(m),match=matches.find(x=>Number(x.id)===Number(m.id));item.searchAliases=match?match.aliases||[]:item.aliases;item.searchProvider=match?match.provider:"";return item;});
+}
 function screen(name){
   const p=$("#page");req++;p.hidden=name==="Anime";p.scrollTop=0;
   if(p.hidden)return void(p.innerHTML="");
-  p.innerHTML=`<h3>${name}</h3>${name==="Explore"?'<input type="search" placeholder="Search anime" aria-label="Search anime">':""}<div id="grid"></div>`;
+  p.innerHTML=`<h3>${name}</h3>${name==="Explore"?'<input type="search" placeholder="English, Romaji or Japanese" aria-label="Search anime in English, Romaji or Japanese">':""}<div id="grid"></div>`;
   if(name==="Manga")grid(()=>media("type:MANGA,sort:TRENDING_DESC"),false);
   if(name==="Schedule")grid(async()=>{const t=Math.floor(Date.now()/1000);const d=await gql(`{Page(perPage:30){airingSchedules(airingAt_greater:${t},airingAt_lesser:${t+86400},sort:TIME){airingAt episode media{isAdult ${FIELDS}}}}}`);
     return d.Page.airingSchedules.filter(a=>!a.media.isAdult).map(a=>({...fromAni(a.media),sub:`EP ${a.episode} • ${new Date(a.airingAt*1000).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`}))},true);
   if(name==="Explore"){let timer;const all=[...new Map(data.slice(0,secs.length).flat().map(x=>[x.id,x])).values()];cards(all,true);
-    p.querySelector("input").oninput=e=>{clearTimeout(timer);const q=e.target.value.trim();timer=setTimeout(()=>{if(!q){req++;cards(all,true)}else grid(()=>media(`type:ANIME,search:${JSON.stringify(q)}`),true)},400)}}
+    p.querySelector("input").oninput=e=>{clearTimeout(timer);const q=e.target.value.trim();timer=setTimeout(()=>{if(!q){req++;cards(all,true)}else grid(()=>bilingualExplore(q),true)},400)}}
   if(name==="Library")$("#grid").innerHTML='<p class="note" style="grid-column:1/-1;padding:0">Your library is empty. Saving titles isn’t built yet.</p>';
 }
 document.querySelectorAll("nav span").forEach((el,i)=>{const name=el.textContent;el.insertAdjacentHTML("afterbegin",`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[i]}"/></svg>`);
