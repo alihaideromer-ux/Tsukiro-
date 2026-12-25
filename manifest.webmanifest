@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "Tsukiro",
+  "short_name": "Tsukiro",
+  "description": "Discover anime and continue watching with Tsukiro.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#050505",
+  "theme_color": "#050505",
+  "categories": ["entertainment", "video"],
+  "icons": [
+    {
+      "src": "./icons/tsukiro.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
