@@ -49,7 +49,7 @@ button.secondary{border:1px solid var(--line);background:#19191e;color:#fff;bord
 <div class="row"><button class="action" id="sub">Find Sub</button><button class="secondary" id="dub">Find Dub</button><button class="secondary" id="retry">Retry lookup</button><button class="secondary" id="alternate">Next provider</button></div>
 <div class="status" id="status" role="status">Starting player…</div>
 <div class="source-list" id="sources"></div>
-<div class="note" id="matchNote">Playback order: MegaPlay → Xanime → AnimeParadise.</div><div class="note" id="discoveryNote">Title discovery: Xanime, AnimeParadise, Kitsu and AniList are searched in parallel. This does not determine playback order.</div>
+<div class="note" id="matchNote">Playback order: MegaPlay → Xanime → AnimeParadise.</div><div class="note" id="discoveryNote">Title discovery: English, Romaji, Japanese and alternate names are expanded across Xanime, AnimeParadise, Kitsu and AniList. Playback order remains MegaPlay → Xanime → AnimeParadise.</div>
 </section>
 <section class="panel">
 <h2>Choose a title match</h2>
@@ -103,7 +103,7 @@ window.addEventListener('unhandledrejection',function(event){
 async function loadDependency(src,label){return new Promise(function(resolve,reject){var script=document.createElement('script'),done=false,timer=setTimeout(function(){if(done)return;done=true;script.remove();reject(new Error(label+' timed out after 10 seconds'));},10000);script.src=src;script.async=true;script.onload=function(){if(done)return;done=true;clearTimeout(timer);resolve(true);};script.onerror=function(){if(done)return;done=true;clearTimeout(timer);reject(new Error(label+' failed to load'));};document.head.appendChild(script);});}
 try{await loadDependency('https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js','ArtPlayer');}catch(error){status('ArtPlayer failed to load · '+error.message,'bad');log(error.message);return;}
 try{await loadDependency('https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js','hls.js');log('hls.js loaded.');}catch(error){log('hls.js unavailable · native HLS fallback will be used · '+error.message);}
-var sdkBase='https://cdn.jsdelivr.net/gh/alihaideromer-ux/Yozora-Playback-Engine@a669b353e01b735ba658036c5433dd519bceee7c/';
+var sdkBase='https://cdn.jsdelivr.net/gh/alihaideromer-ux/Yozora-Playback-Engine@b207789ad10e9a27084b38113263a20e1321860a/';
 try{await loadDependency(sdkBase+'src/core/hls-engine.js','Yozora HLS core');await loadDependency(sdkBase+'src/yozora-playback.js','Yozora Playback SDK');await loadDependency(sdkBase+'src/yozora-stream.js','Yozora Stream Orchestrator');}catch(error){status('Shared playback SDK failed to load · '+error.message,'bad');log(error.message);return;}
 var WORKER='https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev';
 var params=new URLSearchParams(location.search);
