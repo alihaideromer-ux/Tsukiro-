@@ -13,7 +13,7 @@
   window.TSUKIRO_YOZORA_CONFIG = Object.freeze({
     sdk: {
       repository: 'alihaideromer-ux/Yozora-Playback-Engine',
-      commit: 'b207789ad10e9a27084b38113263a20e1321860a'
+      commit: '439a5bed1c71cadf238140c19257521ff6b12804'
     },
     worker: {
       baseUrl: isVercelPreview ? stagingWorker : legacyWorker,
