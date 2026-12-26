@@ -15,7 +15,8 @@ function corsHeaders(request, env) {
   const headers = new Headers({
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Range, Content-Type",
-    "Access-Control-Expose-Headers": "Content-Range, Accept-Ranges, Content-Length, Content-Type",
+    "Access-Control-Expose-Headers": "Content-Range, Accept-Ranges, Content-Length, Content-Type, Server-Timing, X-Yozora-Upstream-TTFB-Ms, X-Yozora-Upstream-Status",
+    "Timing-Allow-Origin": origin || "*",
     "Vary": "Origin"
   });
   if (allowed.includes("*") || isAllowedOrigin(origin, allowed)) headers.set("Access-Control-Allow-Origin", allowed.includes("*") ? "*" : origin);
@@ -198,7 +199,9 @@ async function handle(request, env) {
       const r = new URL(referer);
       if (r.protocol !== "https:" && r.protocol !== "http:") throw new Error("Invalid Referer URL");
     }
+    const upstreamRequestStartedAt = Date.now();
     const upstream = await fetchUpstream(upstreamUrl, referer, request.headers.get("Range"), env);
+    const upstreamTtfbMs = Date.now() - upstreamRequestStartedAt;
     if (upstream.status >= 400 && upstream.status !== 416) {
       const upstreamUrlFinal = upstream.url || upstreamUrl;
       const upstreamHost = new URL(upstreamUrlFinal).hostname;
@@ -219,6 +222,9 @@ async function handle(request, env) {
     }
     const headers = new Headers(cors);
     headers.set("Cache-Control", "no-store");
+    headers.set("Server-Timing", "upstream;dur=" + upstreamTtfbMs);
+    headers.set("X-Yozora-Upstream-TTFB-Ms", String(upstreamTtfbMs));
+    headers.set("X-Yozora-Upstream-Status", String(upstream.status));
     const upstreamContentType = upstream.headers.get("Content-Type") || "application/octet-stream";
     const requestedPath = new URL(upstreamUrl).pathname.toLowerCase();
     // Some subtitle CDNs serve valid WebVTT files as application/octet-stream.
