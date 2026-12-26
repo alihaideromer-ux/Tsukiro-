@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
-      YOZORA_WORKER_BASE: https://yozora-hls-proxy-staging.alihaideromer.workers.dev
+      YOZORA_WORKER_BASE: https://yozora-hls-proxy-unified-staging.alihaideromer.workers.dev
       YOZORA_STAGING_TEST_TITLE: ${{ inputs.megaplay_test_title }}
       YOZORA_STAGING_TEST_EPISODE: ${{ inputs.megaplay_test_episode }}
     steps:
@@ -39,5 +39,5 @@ jobs:
         run: node tools/yozora-lab/scripts/staging-provider-smoke.mjs
       - name: Test live proxy delivery and browser-like upstream headers
         env:
-          PROXY_BASE: https://yozora-hls-proxy-staging.alihaideromer.workers.dev/proxy/stream
+          PROXY_BASE: https://yozora-hls-proxy-unified-staging.alihaideromer.workers.dev/proxy/stream
         run: npm run test:proxy:integration
