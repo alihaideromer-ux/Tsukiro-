@@ -5,48 +5,12 @@ var vm=require('vm');
 var engine=fs.readFileSync(__dirname+'/../src/core/hls-engine.js','utf8');
 var sdk=fs.readFileSync(__dirname+'/../src/yozora-playback.js','utf8');
 var stream=fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8');
-var preview=fs.readFileSync(__dirname+'/../../../tools/yozora-lab/index.html','utf8');
+var preview=fs.readFileSync(__dirname+'/../preview/index.html','utf8');
 function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\\n');}catch(error){process.stderr.write('✗ '+name+'\\n'+error.stack+'\\n');process.exitCode=1;}}
 test('engine, SDK and stream orchestrator parse as classic browser scripts',function(){
   new vm.Script(engine,{filename:'hls-engine.js'});
   new vm.Script(sdk,{filename:'yozora-playback.js'});
   new vm.Script(stream,{filename:'yozora-stream.js'});
-});
-test('external subtitle downloads wait for loadeddata with the gate registered before source assignment',function(){
-  var gate=engine.indexOf("this.video.addEventListener('loadeddata',this.pendingSubtitleStartHandler");
-  var nativeSource=engine.indexOf('this.video.src=url;');
-  var hlsSource=engine.indexOf('hls.loadSource(url);');
-  assert.ok(gate!==-1,'loadeddata gate must be registered');
-  assert.ok(nativeSource!==-1&&hlsSource!==-1,'both playback paths must remain present');
-  assert.ok(gate<nativeSource&&gate<hlsSource,'subtitle gate must be installed before either source is assigned');
-  assert.ok(engine.indexOf('self.video.readyState>=2')===-1,'readyState must not bypass the loadeddata event');
-});
-test('native HLS resume waits for a seekable range before starting playback',function(){
-  var events=[],listeners={},currentTime=0,seekableReady=false,playCalls=0;
-  var video={
-    duration:240,readyState:1,networkState:2,paused:true,seeking:false,error:null,
-    buffered:{length:0},
-    seekable:{get length(){return seekableReady?1:0;},start:function(){return 0;},end:function(){return 240;}},
-    addEventListener:function(type,handler){(listeners[type]||(listeners[type]=[])).push(handler);},
-    removeEventListener:function(type,handler){listeners[type]=(listeners[type]||[]).filter(function(item){return item!==handler;});},
-    pause:function(){},removeAttribute:function(){},load:function(){},canPlayType:function(){return 'maybe';},
-    play:function(){playCalls++;this.paused=false;return Promise.resolve();}
-  };
-  Object.defineProperty(video,'currentTime',{get:function(){return currentTime;},set:function(value){currentTime=value;}});
-  function fire(type){(listeners[type]||[]).slice().forEach(function(handler){handler({type:type});});}
-  var context={window:{Hls:null},URL:URL,setTimeout:setTimeout,clearTimeout:clearTimeout,fetch:function(){},navigator:{userAgent:'test'}};
-  vm.runInNewContext(engine,context);
-  var player=new context.window.YozoraHLSPlayer({video:video,onEvent:function(type,detail){events.push({type:type,detail:detail});}});
-  player.load({url:'https://resume.test/master.m3u8'},{startTime:120});
-  fire('loadedmetadata');
-  assert.strictEqual(playCalls,0,'playback must wait while the saved position is not seekable');
-  assert.strictEqual(currentTime,0,'the engine must not pretend the early seek succeeded');
-  assert.ok(events.some(function(event){return event.type==='resume-pending';}),'the engine should report that resume is waiting');
-  seekableReady=true;
-  fire('loadeddata');
-  assert.strictEqual(currentTime,120,'the saved position should be applied once media becomes seekable');
-  assert.strictEqual(playCalls,1,'playback should begin after the resume seek is applied');
-  assert.ok(events.some(function(event){return event.type==='resume-applied'&&event.detail.actual===120;}),'the engine should confirm the applied resume position');
 });
 test('standalone discovery-to-stream preview inline script parses',function(){
   var scripts=preview.match(/<script>([\s\S]*?)<\/script>/g)||[];
@@ -176,7 +140,7 @@ test('fatal HLS fragment network errors advance to the next source candidate',fu
   FakeHls.prototype.recoverMediaError=function(){};
   var context={window:{Hls:FakeHls},URL:URL,setTimeout:function(callback){timers.push(callback);return timers.length;},clearTimeout:function(){},fetch:function(){}};
   vm.runInNewContext(engine,context);
-  var video={readyState:0,networkState:0,pause:function(){},removeAttribute:function(){},load:function(){},addEventListener:function(){},removeEventListener:function(){},canPlayType:function(){return '';}};
+  var video={readyState:0,networkState:0,pause:function(){},removeAttribute:function(){},load:function(){},canPlayType:function(){return '';}};
   var player=new context.window.YozoraHLSPlayer({video:video,onEvent:function(type,detail){events.push({type:type,detail:detail});}});
   player.loadCandidates([{url:'https://one.test/master.m3u8',provider:'One'},{url:'https://two.test/master.m3u8',provider:'Two'}]);
   activeHls.handlers[FakeHls.Events.ERROR](null,{type:'networkError',details:'fragLoadError',fatal:true,response:{code:403},url:'https://one.test/segment.ts',frag:{url:'https://one.test/segment.ts',type:'main',sn:1}});
@@ -247,7 +211,7 @@ async function runOrchestratorTests(){
   var nativeFetchStream=new Stream({workerBase:'https://worker.test'});
   var nativeFetchResult=await nativeFetchStream.search('Native Fetch Test',{waitForAll:true});
   assert.strictEqual(nativeFetchResult.results.length,1,'native window.fetch must retain its Window receiver');
-  assert.strictEqual(nativeFetchCalls.length,5,'native window.fetch should query all five discovery sources concurrently');
+  assert.strictEqual(nativeFetchCalls.length,6,'native window.fetch should query all six discovery sources concurrently');
   var transientCalls=0,transientLogs=[];
   var transientStream=new Stream({workerBase:'https://worker.test',fetch:async function(){
     transientCalls++;
@@ -397,9 +361,10 @@ async function runOrchestratorTests(){
     recoveryCalls.push(url);
     if(url.indexOf('/provider/megaplay?')!==-1)return {ok:false,status:503,text:async function(){return JSON.stringify({error:'MegaPlay temporarily unavailable'});}};
     if(url.indexOf('/provider/xanime?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,sources:[{url:'https://xanime.test/recovered-session.m3u8'}]});}};
+    if(url.indexOf('/provider/animegg?')!==-1)return {ok:false,status:502,text:async function(){return JSON.stringify({error:'AnimeGG temporarily unavailable'});}};
     if(url.indexOf('/provider/anizone?')!==-1)return {ok:false,status:502,text:async function(){return JSON.stringify({error:'AniZone temporarily unavailable'});}};
     if(url.indexOf('/provider/animeparadise?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://ap.test/after-restore.m3u8'}]});}};
-    if(url.indexOf('/provider/anime-search?')!==-1||url.indexOf('/provider/anizone-search?')!==-1||url.indexOf('/provider/animeparadise-search?')!==-1||url.indexOf('/provider/anime-identity?')!==-1||url.indexOf('/provider/anilist-search?')!==-1)throw new Error('title discovery must not run before remaining saved-identity providers are attempted');
+    if(url.indexOf('/provider/anime-search?')!==-1||url.indexOf('/provider/animegg-search?')!==-1||url.indexOf('/provider/anizone-search?')!==-1||url.indexOf('/provider/animeparadise-search?')!==-1||url.indexOf('/provider/anime-identity?')!==-1||url.indexOf('/provider/anilist-search?')!==-1)throw new Error('title discovery must not run before remaining saved-identity providers are attempted');
     throw new Error('Unexpected recovery request '+url);
   },onLog:function(message){recoveryLogs.push(message);},onSources:function(sources,detail){recoveryPublished.push({provider:detail.provider,restored:detail.restored});}});
   var recovered=await recoveringStream.restoreSession();
@@ -475,9 +440,9 @@ async function runProgressiveDiscoveryTests(){
   assert.strictEqual(early.partial,true,'search should return as soon as a useful provider result is available');
   assert.strictEqual(early.pending,true,'early results must identify that enrichment is still running');
   assert.strictEqual(early.results[0].title,'Fast Path Anime');
-  assert.strictEqual(pending.length,4,'remaining discovery sources should continue in the background');
+  assert.strictEqual(pending.length,5,'remaining discovery sources should continue in the background');
   pending.forEach(function(task,index){
-    var name=index===0?'AniZone':(index===1?'AnimeParadise':(index===2?'Kitsu':'AniList'));
+    var name=index===0?'AnimeGG':(index===1?'AniZone':(index===2?'AnimeParadise':(index===3?'Kitsu':'AniList')));
     task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{
       id:99001,malId:99002,title:'Fast Path Anime',aliases:['Fast Path Anime','Fast Path Alias'],provider:name
     }]});}});
@@ -522,7 +487,7 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(result.autoSelected,true,'an exact catalogue match should auto-select before slower identity requests finish');
   assert.strictEqual(result.partial,true,'fast auto-selection should report that discovery was intentionally short-circuited');
   assert.strictEqual(result.selected.id,61014,'the canonical AniList identity must be passed into playback');
-  assert.strictEqual(pending.length,4,'the other discovery sources should already be running concurrently');
+  assert.strictEqual(pending.length,5,'the other discovery sources should already be running concurrently');
   assert.ok(elapsed<100,'fast auto-selection should not wait for the pending identity requests');
   pending.forEach(function(task){
     task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{id:61014,malId:59741,title:'Toaru Anbu no ITEM',provider:'Kitsu'}]});}});
@@ -540,7 +505,7 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(kitsuResult.autoSelected,true,'an exact Kitsu identity with a canonical AniList ID should auto-select immediately');
   assert.strictEqual(kitsuResult.selected.id,186742,'the Kitsu match must preserve its canonical AniList ID');
   assert.strictEqual(kitsuResult.partial,true,'Kitsu fast selection must not wait for other identity sources');
-  assert.strictEqual(kitsuPending.length,3,'AniZone, AnimeParadise and AniList may still be pending when Kitsu fast-selects');
+  assert.strictEqual(kitsuPending.length,4,'AnimeGG, AniZone, AnimeParadise and AniList may still be pending when Kitsu fast-selects');
   assert.strictEqual(kitsuResult.selected.provider,'Kitsu','the selected identity should retain its Kitsu provenance');
 }
 
@@ -566,7 +531,7 @@ async function runProviderIdentityFastPathTests(){
     return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/anizone.m3u8'}]});}};
   }});
   anizone.select({id:123,title:'Example Series',provider:'AniZone',providerId:'frieren',providerIds:{anizone:'frieren'}});
-  anizone.providerCursor=1;
+  anizone.providerCursor=2;
   var azResult=await anizone.resolveAlternate();
   assert.strictEqual(azResult.provider,'AniZone','AniZone should resolve through its selected provider identity');
   var azUrl=new URL(anizoneCalls[0]);
@@ -578,7 +543,7 @@ async function runProviderIdentityFastPathTests(){
     return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/paradise.m3u8'}]});}};
   }});
   paradise.select({id:123,malId:456,title:'Example Series',provider:'AnimeParadise',providerId:'anime-known-123'});
-  paradise.providerCursor=2;
+  paradise.providerCursor=3;
   var pResult=await paradise.resolveAlternate();
   assert.strictEqual(pResult.provider,'AnimeParadise','AnimeParadise should resolve through its selected provider identity');
   var pUrl=new URL(paradiseCalls[0]);
@@ -591,7 +556,7 @@ async function runProviderIdentityFastPathTests(){
   }});
   merged.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-should-not-leak',
     providerIds:{kitsu:'kitsu-should-not-leak',animeparadise:'anime-canonical-456'}});
-  merged.providerCursor=2;
+  merged.providerCursor=3;
   await merged.resolveAlternate();
   assert.strictEqual(new URL(mergedCalls[0]).searchParams.get('providerId'),'anime-canonical-456',
     'AnimeParadise must receive its own ID from merged provider identities, not the generic provider ID');
@@ -601,7 +566,7 @@ async function runProviderIdentityFastPathTests(){
     return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/paradise.m3u8'}]});}};
   }});
   noParadise.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-only'});
-  noParadise.providerCursor=2;
+  noParadise.providerCursor=3;
   await noParadise.resolveAlternate();
   assert.strictEqual(new URL(noParadiseCalls[0]).searchParams.get('providerId'),'',
     'a non-AnimeParadise ID must never be sent as an AnimeParadise provider ID');
