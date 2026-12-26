@@ -1,0 +1,52 @@
+name: "Staging Proxy Smoke"
+
+'on':
+  push:
+    branches:
+      - unified-system-v1
+  workflow_dispatch:
+    inputs:
+      megaplay_test_title:
+        description: "Known MegaPlay title for title-only direct lookup"
+        required: false
+        default: "Code Geass: Akito the Exiled"
+        type: string
+      megaplay_test_episode:
+        description: "Episode number for the MegaPlay direct lookup"
+        required: false
+        default: "1"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  staging-proxy-smoke:
+    name: "Verify staging Worker transport and providers"
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      YOZORA_WORKER_BASE: "https://yozora-hls-proxy-staging.alihaideromer.workers.dev"
+      YOZORA_STAGING_TEST_TITLE: "${{ inputs.megaplay_test_title || 'Code Geass: Akito the Exiled' }}"
+      YOZORA_STAGING_TEST_EPISODE: "${{ inputs.megaplay_test_episode || '1' }}"
+    steps:
+      - name: "Check out repository"
+        uses: actions/checkout@v4
+
+      - name: "Set up Node.js"
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: "Test staging Worker health, HLS rewrite and segment delivery"
+        run: "node tools/yozora-lab/scripts/staging-proxy-smoke.mjs"
+
+      - name: "Advisory: test external provider discovery and MegaPlay title lookup"
+        continue-on-error: true
+        run: "node tools/yozora-lab/scripts/staging-provider-smoke.mjs"
+
+      - name: "Test live proxy delivery and browser-like upstream headers"
+        if: "${{ always() }}"
+        env:
+          PROXY_BASE: "https://yozora-hls-proxy-staging.alihaideromer.workers.dev/proxy/stream"
+        run: "npm run test:proxy:integration"
