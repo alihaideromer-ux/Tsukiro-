@@ -39,11 +39,12 @@ async function run() {
   assert.strictEqual(result.partial, true);
   assert.strictEqual(result.selected.title, 'Cowboy Bebop');
   assert.strictEqual(result.selected.id, 154587);
-  assert.strictEqual(requested.length, 5, 'all discovery sources should be launched concurrently');
+  assert.strictEqual(requested.length, 6, 'all discovery sources should be launched concurrently');
   assert.deepStrictEqual(
     requested.slice().sort(),
     [
       '/provider/anime-search',
+      '/provider/animegg-search',
       '/provider/anizone-search',
       '/provider/animeparadise-search',
       '/provider/anime-identity',
