@@ -73,6 +73,13 @@ Separate progressive-discovery branch:
 No PRs were merged and no production application, SDK pin, or Worker was changed during this inventory.
 
 
+## Unified engine candidate created during consolidation
+
+- Engine PR #27: https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/27
+- Branch: `unified-engine-v1`; head: `a215538b4691824afa696e8e8cde12f06c1dc9e5`.
+- PR #27 is a draft to engine `main`; it consolidates the PR #25 stack and ports the MegaPlay-specific HLS profile/recovery behavior while preserving the PR #25 discovery and 403-fragment failover logic.
+- Playback Engine Tests completed successfully for the PR #27 head. Vercel reported a build-rate-limit failure, so no new Vercel preview is available from this commit yet.
+
 ## Confirmed source-level consolidation decisions
 
 - Use engine PR #25 head as the base for the unified playback package: it contains PR #22 fast auto-selection, PR #23 provider-identity/buffer reliability, and PR #25 deferred external subtitles. Its current search method already streams results as providers return and returns the first useful result early.
