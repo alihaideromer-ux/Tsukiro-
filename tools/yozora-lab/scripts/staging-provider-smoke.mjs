@@ -32,7 +32,7 @@ async function main() {
   console.log('Yozora staging provider compatibility test');
   console.log('Worker:', base);
 
-  const source = await readFile(new URL('../src/yozora-stream.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../../packages/yozora-playback/src/yozora-stream.js', import.meta.url), 'utf8');
   const context = {
     window: {},
     URLSearchParams,
