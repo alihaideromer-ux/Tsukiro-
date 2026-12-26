@@ -111,6 +111,7 @@ YozoraHLSPlayer.prototype.loadExternalTracks=function(sequence){
 };
 YozoraHLSPlayer.prototype.destroy=function(){
   this.stopWatchdog();
+  if(this.pendingSubtitleStartHandler){try{this.video.removeEventListener('loadeddata',this.pendingSubtitleStartHandler);}catch(e){}this.pendingSubtitleStartHandler=null;}
   (this.nativeMediaHandlers||[]).forEach(function(item){try{item.video.removeEventListener(item.type,item.handler);}catch(e){}});
   this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;
   if(this.nativeStallTimer){clearTimeout(this.nativeStallTimer);this.nativeStallTimer=null;}
@@ -141,10 +142,19 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   function ready(){
     if(seq!==self.sequence)return;
     if(resume>0){try{self.video.currentTime=resume;}catch(e){}}
+    // External subtitle files are optional and can number up to twelve. Wait
+    // until the first media data is available before downloading them, so their
+    // requests cannot compete with the initial playlist/segment startup.
+    if(self.video.readyState>=2){
+      self.loadExternalTracks(seq);
+    }else{
+      self.pendingSubtitleStartHandler=function(){
+        self.pendingSubtitleStartHandler=null;
+        if(seq===self.sequence)self.loadExternalTracks(seq);
+      };
+      self.video.addEventListener('loadeddata',self.pendingSubtitleStartHandler,{once:true});
+    }
     var p=self.video.play();
-    // Start optional external subtitle downloads only after the manifest is ready
-    // and playback has been requested, so they cannot compete with startup media.
-    self.loadExternalTracks(seq);
     if(p&&p.then)p.then(function(){self.state('Playing','good');}).catch(function(){self.state('Ready — press play','good');});
   }
   // Prefer hls.js where available. Some Android browsers report native HLS capability
