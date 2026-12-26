@@ -160,7 +160,7 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   if(!this.Hls)this.Hls=window.Hls||null;
   var hlsLoaded=!!this.Hls,hlsSupported=!!(this.Hls&&typeof this.Hls.isSupported==='function'&&this.Hls.isSupported());
   var nativeSupported=!!(this.video&&this.video.canPlayType('application/vnd.apple.mpegurl'));
-  this.emit('hls-capability',{hlsLoaded:hlsLoaded,hlsVersion:hlsLoaded?(this.Hls.version||'unknown'):null,hlsSupported:hlsSupported,nativeSupported:nativeSupported,userAgent:navigator.userAgent||''});
+  this.emit('hls-capability',{hlsLoaded:hlsLoaded,hlsVersion:hlsLoaded?(this.Hls.version||'unknown'):null,hlsSupported:hlsSupported,nativeSupported:nativeSupported,userAgent:(typeof navigator!=='undefined'&&navigator.userAgent)||''});
   if(hlsSupported){
     var Hls=this.Hls;
     var hlsConfig=this.getHlsConfig(source),networkRecoveryAttempts=0;
