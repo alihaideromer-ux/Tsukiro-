@@ -148,7 +148,15 @@ nav .on svg{stroke:#fff}
 #grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 10px}
 #grid .card{max-width:none}#grid .poster{width:100%;height:auto;aspect-ratio:2/3}
 nav{position:fixed;left:0;right:0;bottom:0;max-width:430px;margin:0 auto;z-index:30;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
-#home,#page{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}#detail{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+#home,#page{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+#continueSection h2{margin:18px 14px 10px;font-size:15px}
+.continue-card{flex:0 0 112px;min-width:0;color:inherit;text-decoration:none;cursor:pointer}
+.continue-poster{width:112px;height:63px;border-radius:7px;background:#17171a center/cover no-repeat;position:relative;overflow:hidden}
+.continue-poster:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,#000b)}
+.continue-progress{position:absolute;z-index:1;left:0;right:0;bottom:0;height:3px;background:#ffffff55}
+.continue-progress i{display:block;height:100%;background:#fff}
+.continue-card b{display:block;margin-top:6px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.continue-card small{display:block;margin-top:3px;color:var(--mut);font-size:10px}#detail{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
 #ver{position:relative;background:var(--chip);color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-family:inherit;font-size:11px;font-weight:500;cursor:pointer}#ver.has-update::after{content:"";position:absolute;right:-3px;top:-3px;width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 2px var(--bg)}
 #log{width:min(360px,calc(100% - 32px));max-height:75%;box-sizing:border-box;background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:16px;font-size:12px;line-height:1.45;overflow:auto}
 #log::backdrop{background:#000b}
@@ -211,6 +219,7 @@ nav{background:var(--bg)}
 <div id="app">
   <div id="home">
     <header><svg class='logo' aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='32' fill='#17171a'/><mask id='m'><rect width='64' height='64' fill='#fff'/><circle cx='39' cy='25' r='18' fill='#000'/></mask><circle cx='30' cy='34' r='21' fill='#fff' mask='url(#m)'/><path fill='#fff' d='M42 13Q44 23 54 25Q44 27 42 37Q40 27 30 25Q40 23 42 13Z'/></svg>Tsukiro<button id="reload" aria-label="Reload">↻</button><button id="edit" aria-label="Edit home sections">✎</button><button id="ver" type="button">v36</button></header>
+    <section id="continueSection" hidden><h2>Continue Watching</h2><div class="row" id="continueRow"></div></section>
     <div id="secs"></div>
   </div>
   <div id="page" hidden></div>
@@ -306,6 +315,12 @@ function saveSecs(){try{localStorage.setItem(SKEY,JSON.stringify(secs));return t
 let secs=loadSecs(),secVer=0;
 const rids=()=>secs.map((_,k)=>"r"+(k+1));
 function buildHome(){$("#secs").innerHTML=secs.map((s,k)=>`<h2>${esc(s.name)}</h2><div class="row" id="r${k+1}"></div>`).join("")}
+const CWKEY="tsukiro_continue_watching_v1";
+function renderContinue(){const section=$("#continueSection"),row=$("#continueRow");let entries=[];try{const saved=JSON.parse(localStorage.getItem(CWKEY)||"[]");if(Array.isArray(saved))entries=saved.filter(x=>x&&x.title&&Number(x.duration)>0&&Number(x.position)>0&&Number(x.position)/Number(x.duration)<.92).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,12)}catch(e){}
+  row.innerHTML="";section.hidden=!entries.length;
+  entries.forEach(item=>{const a=document.createElement("a");a.className="continue-card";const q=new URLSearchParams({title:item.title,episode:String(item.episode||1),name:item.episodeName||("Episode "+(item.episode||1))});if(item.tmdbId)q.set("tmdbId",String(item.tmdbId));if(item.tmdbType)q.set("tmdbType",item.tmdbType);if(item.anilistId)q.set("anilistId",String(item.anilistId));if(item.poster)q.set("poster",item.poster);a.href="watch.html?"+q.toString();const p=document.createElement("div");p.className="continue-poster";if(item.poster)p.style.backgroundImage="url("+JSON.stringify(item.poster)+")";const bar=document.createElement("span");bar.className="continue-progress";const fill=document.createElement("i");fill.style.width=Math.min(100,Math.max(0,Number(item.position)/Number(item.duration)*100))+"%";bar.append(fill);p.append(bar);const title=document.createElement("b");title.textContent=item.title;const meta=document.createElement("small");meta.textContent="S"+(item.season||1)+" · EP"+(item.episode||1)+" · "+Math.floor(Number(item.position)/60)+"m left watched";a.append(p,title,meta);row.append(a)});
+}
+window.addEventListener("storage",e=>{if(e.key===CWKEY)renderContinue()});window.addEventListener("pageshow",renderContinue);
 const demoRows=()=>secs.map((_,k)=>demo.map((_,i)=>demo[(i+k*3)%demo.length]));
 let data=demoRows();
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -742,7 +757,7 @@ dlg.addEventListener("click",e=>{const b=e.target.closest("button[data-a]");if(!
 function commitSecs(){const next=draft.map(clean);dlg.close();if(JSON.stringify(next)===JSON.stringify(secs))return;
   secs=next;secVer++;saveSecs();buildHome();data=demoRows();render();if(!loading)load()}
 $("#edit").onclick=()=>{if(isOpen||busy)return;draft=secs.map(x=>({...x}));openIdx=-1;try{localStorage.setItem(SKEY+".t","1");localStorage.removeItem(SKEY+".t");canStore=true}catch(e){canStore=false}drawEdit();dlg.showModal()};
-buildHome();render();load();$("#reload").addEventListener("click",load);
+buildHome();renderContinue();render();load();$("#reload").addEventListener("click",load);
 </script>
 </body>
 </html>
