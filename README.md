@@ -24,4 +24,4 @@ Playback order remains MegaPlay → Xanime → AnimeParadise. Title discovery ma
 
 ## Deployment safety
 
-The checked-in Worker configuration targets the staging Worker only. Production application and Worker deployments remain unchanged until the full staging checklist in `docs/RELEASE-CHECKLIST.md` passes and a separate rollout is approved.
+The checked-in Wrangler configuration targets the verified staging Worker. Tsukiro PR previews use that staging Worker; other hosts retain the existing legacy production Worker route. Production application and Worker deployments remain unchanged until the full staging checklist in `docs/RELEASE-CHECKLIST.md` passes and a separate rollout is approved.
