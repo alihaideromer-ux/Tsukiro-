@@ -50,8 +50,9 @@ The candidate is not approved for production rollout. PR #26 remains draft and u
 
 - `yozora-config.js` is now the single source of truth for the Yozora SDK repository/immutable commit, Worker base URL, and proxy path.
 - `watch.html` loads that configuration before its player bootstrap and reads all three values from it.
-- The existing SDK pin (`b207789ad10e9a27084b38113263a20e1321860a`) and existing Worker hostname were preserved exactly. This change does not switch to the candidate SDK or staging/production Worker.
-- The configuration is deliberately isolated on this branch and has not been deployed or merged.
+- The existing SDK pin (`b207789ad10e9a27084b38113263a20e1321860a`) is preserved.
+- Vercel preview hosts route to the dedicated staging Worker (`yozora-hls-proxy-staging`) for health and integration testing. Non-preview deployments retain the existing legacy Worker host until a production migration is approved.
+- This preview-only routing does not promote staging or change the production Worker. The branch remains isolated and unmerged.
 
 ## Integration contract
 
