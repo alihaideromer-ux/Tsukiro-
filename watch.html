@@ -105,7 +105,7 @@ try{await loadDependency('https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artp
 try{await loadDependency('https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js','hls.js');log('hls.js loaded.');}catch(error){log('hls.js unavailable · native HLS fallback will be used · '+error.message);}
 // MegaPlay fragment failover + fast exact-match discovery · shared engine pin.
 // Playback Engine v0.6.0 · immutable commit pin.
-var sdkBase='https://cdn.jsdelivr.net/gh/alihaideromer-ux/Yozora-Playback-Engine@71e9d6f8a96c763e7d47e8e6e60eb6198713e58d/';;
+var sdkBase='https://cdn.jsdelivr.net/gh/alihaideromer-ux/Yozora-Playback-Engine@8119372c1953673661756199c120390a873fbd34/';;
 try{await loadDependency(sdkBase+'src/core/hls-engine.js','Yozora HLS core');await loadDependency(sdkBase+'src/yozora-playback.js','Yozora Playback SDK');await loadDependency(sdkBase+'src/yozora-stream.js','Yozora Stream Orchestrator');}catch(error){status('Shared playback SDK failed to load · '+error.message,'bad');log(error.message);return;}
 var WORKER='https://yozora-hls-proxy-staging.alihaideromer.workers.dev';
 var params=new URLSearchParams(location.search);
