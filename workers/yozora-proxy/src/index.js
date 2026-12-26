@@ -2,6 +2,7 @@ import { rewritePlaylist } from "./playlist.mjs";
 import { resolveXanime, unpackRecords } from "./xanime.mjs";
 import { resolveAnimeParadise, searchAnimeParadise } from "./animeparadise.mjs";
 import { resolveAniZone, searchAniZone } from "./anizone.mjs";
+import { resolveAnimeGG, searchAnimeGG } from "./animegg.mjs";
 import { resolveMegaPlay } from "./megaplay.mjs";
 import { searchAniListIdentity } from "./kitsu-identity.mjs";
 import { isAllowedHost } from "./proxy-policy.mjs";
@@ -173,6 +174,22 @@ async function handle(request, env) {
     }
   }
 
+  if (url.pathname === "/provider/animegg-search" && request.method === "GET") {
+    try {
+      const result = await searchAnimeGG(url.searchParams.get("q") || "");
+      return Response.json(result, { headers: cors });
+    } catch (error) {
+      return Response.json({ provider: "AnimeGG", error: error?.message || "AnimeGG search failed" }, { status: 502, headers: cors });
+    }
+  }
+  if (url.pathname === "/provider/animegg" && request.method === "GET") {
+    try {
+      const result = await resolveAnimeGG({ title: url.searchParams.get("title"), providerId: url.searchParams.get("providerId"), ep: url.searchParams.get("ep"), type: url.searchParams.get("type") || "sub" });
+      return Response.json(result, { headers: cors });
+    } catch (error) {
+      return Response.json({ provider: "AnimeGG", error: error?.message || "AnimeGG lookup failed" }, { status: 502, headers: cors });
+    }
+  }
   if (url.pathname === "/provider/anizone-search" && request.method === "GET") {
     try {
       const result = await searchAniZone(url.searchParams.get("q") || "");
