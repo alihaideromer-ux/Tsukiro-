@@ -1,6 +1,9 @@
 name: "Staging Proxy Smoke"
 
 'on':
+  push:
+    branches:
+      - unified-system-v1
   workflow_dispatch:
     inputs:
       megaplay_test_title:
@@ -24,8 +27,8 @@ jobs:
     timeout-minutes: 8
     env:
       YOZORA_WORKER_BASE: "https://yozora-hls-proxy-staging.alihaideromer.workers.dev"
-      YOZORA_STAGING_TEST_TITLE: "${{ inputs.megaplay_test_title }}"
-      YOZORA_STAGING_TEST_EPISODE: "${{ inputs.megaplay_test_episode }}"
+      YOZORA_STAGING_TEST_TITLE: "${{ inputs.megaplay_test_title || 'Code Geass: Akito the Exiled' }}"
+      YOZORA_STAGING_TEST_EPISODE: "${{ inputs.megaplay_test_episode || '1' }}"
     steps:
       - name: "Check out repository"
         uses: actions/checkout@v4
