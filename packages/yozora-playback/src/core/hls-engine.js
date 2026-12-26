@@ -158,7 +158,10 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   // Prefer hls.js where available. Some Android browsers report native HLS capability
   // but cannot actually decode a proxied M3U8, resulting in MEDIA_ERR_SRC_NOT_SUPPORTED (4).
   if(!this.Hls)this.Hls=window.Hls||null;
-  if(this.Hls&&this.Hls.isSupported()){
+  var hlsLoaded=!!this.Hls,hlsSupported=!!(this.Hls&&typeof this.Hls.isSupported==='function'&&this.Hls.isSupported());
+  var nativeSupported=!!(this.video&&this.video.canPlayType('application/vnd.apple.mpegurl'));
+  this.emit('hls-capability',{hlsLoaded:hlsLoaded,hlsVersion:hlsLoaded?(this.Hls.version||'unknown'):null,hlsSupported:hlsSupported,nativeSupported:nativeSupported,userAgent:navigator.userAgent||''});
+  if(hlsSupported){
     var Hls=this.Hls;
     var hlsConfig=this.getHlsConfig(source),networkRecoveryAttempts=0;
     var hls=new Hls(hlsConfig);
