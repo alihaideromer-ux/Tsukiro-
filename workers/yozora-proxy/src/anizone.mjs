@@ -4,35 +4,35 @@ const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 
 function normalize(value) {
   return String(value || "").toLowerCase().normalize("NFKC").normalize("NFKD")
-    .replace(/[\\u0300-\\u036f]/g, "").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
-function scoreTitle(query, candidates) {
-  const wanted = normalize(query);
+function scoreTitles(expected, candidates) {
+  const wanted = (expected || []).map(normalize).filter(Boolean);
   const values = (candidates || []).map(normalize).filter(Boolean);
-  if (!wanted || !values.length) return 0;
-  if (values.includes(wanted)) return 100;
-  if (values.some(value => value.includes(wanted) || wanted.includes(value))) return 84;
-  const words = new Set(wanted.split(" ").filter(Boolean));
-  const best = Math.max(0, ...values.map(value => {
-    const other = new Set(value.split(" ").filter(Boolean));
-    let overlap = 0;
-    for (const word of words) if (other.has(word)) overlap++;
-    return words.size ? Math.round(72 * overlap / Math.max(words.size, other.size)) : 0;
-  }));
+  let best = 0;
+  for (const query of wanted) for (const value of values) {
+    if (query === value) best = Math.max(best, 100);
+    else if (query.includes(value) || value.includes(query)) best = Math.max(best, 84);
+    else {
+      const a = new Set(query.split(" ").filter(Boolean));
+      const b = new Set(value.split(" ").filter(Boolean));
+      let overlap = 0;
+      for (const word of a) if (b.has(word)) overlap++;
+      best = Math.max(best, Math.round(72 * overlap / Math.max(a.size, b.size, 1)));
+    }
+  }
   return best;
 }
 function decodeJsonArgument(raw) {
   if (!raw) return null;
-  const marker = "\\x01U\\x01";
-  let value = String(raw).replace(/\\\\\\\\u([0-9a-fA-F]{4})/g, marker + "$1");
-  value = value.replace(/\\\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-  value = value.replace(/\\x01U\\x01([0-9a-fA-F]{4})/g, "\\\\u$1");
+  const marker = "\x01U\x01";
+  let value = String(raw).replace(/\\\\u([0-9a-fA-F]{4})/g, marker + "$1");
+  value = value.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  value = value.replace(/\x01U\x01([0-9a-fA-F]{4})/g, "\\u$1");
   try { return JSON.parse(value); } catch (_) { return null; }
 }
-function jsonArgument(html, name) {
-  const escaped = String(name).replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&");
-  const pattern = new RegExp(escaped + "\\\\s*:\\\\s*JSON\\\\.parse\\\\('((?:[^'\\\\\\\\]|\\\\\\\\.)*)'\\\\)", "i");
-  const match = String(html).match(pattern);
+function jsonArgument(html) {
+  const match = String(html).match(/items\s*:\s*JSON\.parse\('((?:[^'\\]|\\.)*)'\)/i);
   return decodeJsonArgument(match && match[1]);
 }
 function decodeEntities(value) {
@@ -40,7 +40,7 @@ function decodeEntities(value) {
     .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 }
 function playerData(html) {
-  const match = String(html).match(/vidstackPlayer\\s*\\(\\s*JSON\\.parse\\('((?:[^'\\\\]|\\\\.)*)'\\)\\s*\\)/i);
+  const match = String(html).match(/vidstackPlayer\s*\(\s*JSON\.parse\('((?:[^'\\]|\\.)*)'\)\s*\)/i);
   return decodeJsonArgument(match && match[1]);
 }
 function cookiesFrom(response) {
@@ -50,7 +50,7 @@ function cookiesFrom(response) {
 }
 function mergeCookies(jar, values) {
   for (const value of values || []) {
-    const match = String(value).match(/^\\s*([^=;\\s]+)=([^;]*)/);
+    const match = String(value).match(/^\s*([^=;\s]+)=([^;]*)/);
     if (match) jar.set(match[1], match[2]);
   }
   return jar;
@@ -71,8 +71,9 @@ async function request(url, options) {
   if (!response.ok) throw new Error("AniZone HTTP " + response.status);
   return { raw, cookies: cookiesFrom(response) };
 }
-async function fetchPage(path) {
+async function fetchPage(path, signal) {
   return request(BASE + path, {
+    signal,
     headers: {
       "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       "Referer": REFERER
@@ -86,7 +87,7 @@ function titleValues(item) {
   return [...new Set([item && item.main_title, ...Object.values((item && item.title_list) || {})].filter(Boolean))];
 }
 function parseSearchItems(html) {
-  const items = jsonArgument(html, "items");
+  const items = jsonArgument(html);
   if (!Array.isArray(items)) return [];
   return items.filter(item => /^[a-z0-9-]+$/i.test(String(item && item.slug || "")))
     .map(item => ({
@@ -97,8 +98,8 @@ function parseSearchItems(html) {
       episodeCount: Number(item.episode_count) || 0
     })).filter(item => item.title);
 }
-async function searchCandidates(query) {
-  const result = await fetchPage("/anime?search=" + encodeURIComponent(query));
+async function searchCandidates(query, signal) {
+  const result = await fetchPage("/anime?search=" + encodeURIComponent(query), signal);
   return parseSearchItems(result.raw);
 }
 function snapshot(html) {
@@ -107,16 +108,16 @@ function snapshot(html) {
   return match ? decodeEntities(match[1]) : "";
 }
 function cursor(html) {
-  return String(html).match(/nextCursor:\\s*'([^']+)'/i)?.[1] || null;
+  return String(html).match(/nextCursor:\s*'([^']+)'/i)?.[1] || null;
 }
 function hasMore(html) {
-  return /hasMore:\\s*true/i.test(String(html));
+  return /hasMore:\s*true/i.test(String(html));
 }
 function csrf(html) {
-  return String(html).match(/csrf-token"\\s+content="([^"]+)"/i)?.[1] || "";
+  return String(html).match(/csrf-token"\s+content="([^"]+)"/i)?.[1] || "";
 }
 function initialPage(html, cookies) {
-  const items = jsonArgument(html, "items");
+  const items = jsonArgument(html);
   const state = {
     items: Array.isArray(items) ? items : [],
     snapshot: snapshot(html),
@@ -125,14 +126,13 @@ function initialPage(html, cookies) {
     csrf: csrf(html),
     cookies: mergeCookies(new Map(), cookies)
   };
-  if (!state.items.length || !state.snapshot || !state.csrf) {
-    throw new Error("AniZone episode page payload was incomplete");
-  }
+  if (!state.items.length || !state.snapshot || !state.csrf) throw new Error("AniZone episode page payload was incomplete");
   return state;
 }
-async function loadPage(state, slug) {
+async function loadPage(state, slug, signal) {
   const result = await request(BASE + "/livewire/update", {
     method: "POST",
+    signal,
     headers: {
       "Accept": "application/json, text/plain, */*",
       "Content-Type": "application/json",
@@ -152,8 +152,7 @@ async function loadPage(state, slug) {
     })
   });
   let payload;
-  try { payload = JSON.parse(result.raw); }
-  catch (_) { throw new Error("AniZone returned invalid episode pagination data"); }
+  try { payload = JSON.parse(result.raw); } catch (_) { throw new Error("AniZone returned invalid episode pagination data"); }
   const component = payload && payload.components && payload.components[0];
   const dispatch = component && component.effects && component.effects.dispatches &&
     component.effects.dispatches.find(item => item && item.name === "items-loaded");
@@ -161,18 +160,15 @@ async function loadPage(state, slug) {
     throw new Error("AniZone episode pagination response was incomplete");
   }
   return {
-    items: dispatch.params.items,
-    snapshot: component.snapshot,
-    cursor: dispatch.params.nextCursor || null,
-    hasMore: Boolean(dispatch.params.hasMore),
-    csrf: state.csrf,
-    cookies: mergeCookies(state.cookies, result.cookies)
+    items: dispatch.params.items, snapshot: component.snapshot,
+    cursor: dispatch.params.nextCursor || null, hasMore: Boolean(dispatch.params.hasMore),
+    csrf: state.csrf, cookies: mergeCookies(state.cookies, result.cookies)
   };
 }
 function episodeNumber(item) {
   const direct = Number(item && item.slug);
   if (Number.isFinite(direct) && direct > 0) return direct;
-  const match = String(item && item.url || "").match(/\\/(\\d+)\\/?$/);
+  const match = String(item && item.url || "").match(/\/(\d+)\/?$/);
   return match ? Number(match[1]) : null;
 }
 function parseEpisodes(items) {
@@ -181,22 +177,17 @@ function parseEpisodes(items) {
     const number = episodeNumber(item);
     if (!number || seen.has(number)) return null;
     seen.add(number);
-    return {
-      number,
-      sourceNumber: number,
-      title: pickTitle(item.title_list) || "Episode " + number,
-      hasSub: Number(item.videos_count) > 0
-    };
+    return { number, sourceNumber: number, title: pickTitle(item.title_list) || "Episode " + number, hasSub: Number(item.videos_count) > 0 };
   }).filter(Boolean).sort((a, b) => a.number - b.number);
 }
-async function scrapeEpisodes(slug, requestedEpisode) {
-  const first = await fetchPage("/anime/" + slug);
+async function scrapeEpisodes(slug, requestedEpisode, signal) {
+  const first = await fetchPage("/anime/" + slug, signal);
   let state = initialPage(first.raw, first.cookies);
   let items = state.items.slice();
   let pages = 1;
   while (state.hasMore && state.cursor && pages < 12 &&
     !parseEpisodes(items).some(item => item.number === requestedEpisode)) {
-    state = await loadPage(state, slug);
+    state = await loadPage(state, slug, signal);
     items.push(...state.items);
     pages++;
   }
@@ -204,27 +195,27 @@ async function scrapeEpisodes(slug, requestedEpisode) {
   if (!episodes.length) throw new Error("AniZone has no readable episodes for this series");
   return episodes;
 }
-async function scrapeWatch(slug, episode) {
-  const result = await fetchPage("/anime/" + slug + "/" + episode);
+async function scrapeWatch(slug, episode, signal) {
+  const result = await fetchPage("/anime/" + slug + "/" + episode, signal);
   const player = playerData(result.raw);
   if (!player || !player.src) throw new Error("AniZone player source was not present for episode " + episode);
   const subtitles = (Array.isArray(player.subtitles) ? player.subtitles : []).slice(0, 12)
-    .filter(item => item && item.file && /^https?:\\/\\//i.test(String(item.file)))
+    .filter(item => item && item.file && /^https?:\/\//i.test(String(item.file)))
     .map(item => ({
-      url: String(item.file).replace(/\\\\\\/+ /g, "/"),
+      url: String(item.file).replace(/\\+\//g, "/"),
       label: String(item.title || item.language || "Subtitle").slice(0, 60),
       srclang: String(item.language || "").slice(0, 16),
       format: String(item.format || "vtt").slice(0, 8),
       default: Boolean(item.default)
     }));
-  return { url: String(player.src), subtitles };
+  return { url: String(player.src).replace(/\\+\//g, "/"), subtitles };
 }
-async function aniListTitles(anilistId, fallbackTitle) {
+async function aniListTitles(anilistId, fallbackTitle, signal) {
   const id = Number(anilistId);
   if (!Number.isSafeInteger(id) || id < 1) return [fallbackTitle].filter(Boolean);
-  const query = "query ($id:Int) { Media(id:$id,type:ANIME) { title { english romaji native } synonyms format startDate { year } seasonYear episodes status } }";
+  const query = "query ($id:Int) { Media(id:$id,type:ANIME) { title { english romaji native } synonyms } }";
   const response = await fetch("https://graphql.anilist.co", {
-    method: "POST",
+    method: "POST", signal,
     headers: { "Content-Type": "application/json", "Accept": "application/json", "User-Agent": UA },
     body: JSON.stringify({ query, variables: { id } })
   });
@@ -237,27 +228,20 @@ async function aniListTitles(anilistId, fallbackTitle) {
     media.title && media.title.native, ...(media.synonyms || []), fallbackTitle
   ].filter(Boolean))];
 }
-async function resolveSeries(anilistId, title, providerId) {
+async function resolveSeries(anilistId, title, providerId, signal) {
   const direct = String(providerId || "").trim();
-  if (direct && /^[a-z0-9-]{1,120}$/i.test(direct)) {
-    return { slug: direct, title: title || direct };
-  }
-  const titles = await aniListTitles(anilistId, title);
-  const queries = [...new Set(titles)].slice(0, 5);
+  if (direct && /^[a-z0-9-]{1,120}$/i.test(direct)) return { slug: direct, title: title || direct };
+  const titles = await aniListTitles(anilistId, title, signal);
   const found = new Map();
-  await Promise.all(queries.map(async query => {
+  await Promise.all(titles.slice(0, 5).map(async query => {
     try {
-      for (const item of await searchCandidates(query)) {
-        if (!found.has(item.slug)) found.set(item.slug, item);
-      }
+      for (const item of await searchCandidates(query, signal)) if (!found.has(item.slug)) found.set(item.slug, item);
     } catch (_) {}
   }));
   const ranked = [...found.values()].map(item => ({
-    item,
-    score: scoreTitle(titles.join(" "), item.titles.concat([item.slug.replace(/-/g, " ")]))
+    item, score: scoreTitles(titles, item.titles.concat([item.slug.replace(/-/g, " ")]))
   })).sort((a, b) => b.score - a.score);
-  const best = ranked[0];
-  const next = ranked[1];
+  const best = ranked[0], next = ranked[1];
   if (!best || best.score < 70 || (next && best.score - next.score < 7)) {
     throw new Error("AniZone could not find a confident series match");
   }
@@ -270,49 +254,27 @@ export async function searchAniZone(title) {
   return {
     provider: "AniZone",
     results: candidates.map(item => ({
-      id: 0,
-      malId: null,
-      title: item.title,
-      path: "",
-      provider: "AniZone",
-      providerId: item.slug,
-      score: scoreTitle(query, item.titles)
+      id: 0, malId: null, title: item.title, path: "",
+      provider: "AniZone", providerId: item.slug, score: scoreTitles([query], item.titles)
     })).filter(item => item.score >= 70).sort((a, b) => b.score - a.score).slice(0, 8)
   };
 }
 export async function resolveAniZone({ anilistId, title, providerId, ep, type = "sub" }) {
-  const episodeNumber = Number(ep);
-  const query = String(title || "").trim().slice(0, 160);
-  if (!query || !Number.isSafeInteger(episodeNumber) || episodeNumber < 1) {
-    throw new Error("An AniList title and valid episode number are required");
-  }
+  const episodeNumber = Number(ep), query = String(title || "").trim().slice(0, 160);
+  if (!query || !Number.isSafeInteger(episodeNumber) || episodeNumber < 1) throw new Error("An AniList title and valid episode number are required");
   if (type !== "sub") throw new Error("AniZone currently supports Sub only");
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
+  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 30000);
   try {
-    const series = await resolveSeries(anilistId, query, providerId);
-    const episodes = await scrapeEpisodes(series.slug, episodeNumber);
+    const series = await resolveSeries(anilistId, query, providerId, controller.signal);
+    const episodes = await scrapeEpisodes(series.slug, episodeNumber, controller.signal);
     const episode = episodes.find(item => item.number === episodeNumber);
-    if (!episode || !episode.hasSub) {
-      return { provider: "AniZone", found: true, available: false, reason: "episode_not_found" };
-    }
-    const watch = await scrapeWatch(series.slug, episode.sourceNumber);
-    if (!/^https?:\\/\\//i.test(watch.url)) throw new Error("AniZone returned an invalid HLS URL");
+    if (!episode || !episode.hasSub) return { provider: "AniZone", found: true, available: false, reason: "episode_not_found" };
+    const watch = await scrapeWatch(series.slug, episode.sourceNumber, controller.signal);
+    if (!/^https?:\/\//i.test(watch.url)) throw new Error("AniZone returned an invalid HLS URL");
     return {
-      provider: "AniZone",
-      found: true,
-      available: true,
-      title: series.title || query,
-      episode: episodeNumber,
-      type: "sub",
-      sources: [{
-        url: watch.url,
-        referer: BASE + "/",
-        provider: "AniZone",
-        subtitles: watch.subtitles
-      }]
+      provider: "AniZone", found: true, available: true, title: series.title || query,
+      episode: episodeNumber, type: "sub",
+      sources: [{ url: watch.url, referer: REFERER, provider: "AniZone", subtitles: watch.subtitles }]
     };
-  } finally {
-    clearTimeout(timer);
-  }
+  } finally { clearTimeout(timer); }
 }
