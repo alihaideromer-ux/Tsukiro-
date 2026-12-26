@@ -21,6 +21,33 @@ test('external subtitle downloads wait for loadeddata with the gate registered b
   assert.ok(gate<nativeSource&&gate<hlsSource,'subtitle gate must be installed before either source is assigned');
   assert.ok(engine.indexOf('self.video.readyState>=2')===-1,'readyState must not bypass the loadeddata event');
 });
+test('native HLS resume waits for a seekable range before starting playback',function(){
+  var events=[],listeners={},currentTime=0,seekableReady=false,playCalls=0;
+  var video={
+    duration:240,readyState:1,networkState:2,paused:true,seeking:false,error:null,
+    buffered:{length:0},
+    seekable:{get length(){return seekableReady?1:0;},start:function(){return 0;},end:function(){return 240;}},
+    addEventListener:function(type,handler){(listeners[type]||(listeners[type]=[])).push(handler);},
+    removeEventListener:function(type,handler){listeners[type]=(listeners[type]||[]).filter(function(item){return item!==handler;});},
+    pause:function(){},removeAttribute:function(){},load:function(){},canPlayType:function(){return 'maybe';},
+    play:function(){playCalls++;this.paused=false;return Promise.resolve();}
+  };
+  Object.defineProperty(video,'currentTime',{get:function(){return currentTime;},set:function(value){currentTime=value;}});
+  function fire(type){(listeners[type]||[]).slice().forEach(function(handler){handler({type:type});});}
+  var context={window:{Hls:null},URL:URL,setTimeout:setTimeout,clearTimeout:clearTimeout,fetch:function(){},navigator:{userAgent:'test'}};
+  vm.runInNewContext(engine,context);
+  var player=new context.window.YozoraHLSPlayer({video:video,onEvent:function(type,detail){events.push({type:type,detail:detail});}});
+  player.load({url:'https://resume.test/master.m3u8'},{startTime:120});
+  fire('loadedmetadata');
+  assert.strictEqual(playCalls,0,'playback must wait while the saved position is not seekable');
+  assert.strictEqual(currentTime,0,'the engine must not pretend the early seek succeeded');
+  assert.ok(events.some(function(event){return event.type==='resume-pending';}),'the engine should report that resume is waiting');
+  seekableReady=true;
+  fire('loadeddata');
+  assert.strictEqual(currentTime,120,'the saved position should be applied once media becomes seekable');
+  assert.strictEqual(playCalls,1,'playback should begin after the resume seek is applied');
+  assert.ok(events.some(function(event){return event.type==='resume-applied'&&event.detail.actual===120;}),'the engine should confirm the applied resume position');
+});
 test('standalone discovery-to-stream preview inline script parses',function(){
   var scripts=preview.match(/<script>([\s\S]*?)<\/script>/g)||[];
   assert.ok(scripts.length,'preview harness should include an inline application script');
