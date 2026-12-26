@@ -219,10 +219,11 @@ async function aniListTitles(anilistId, fallbackTitle, signal) {
     headers: { "Content-Type": "application/json", "Accept": "application/json", "User-Agent": UA },
     body: JSON.stringify({ query, variables: { id } })
   });
-  if (!response.ok) throw new Error("AniList identity lookup HTTP " + response.status);
-  const payload = await response.json();
+  if (!response.ok) return [fallbackTitle].filter(Boolean);
+  let payload;
+  try { payload = await response.json(); } catch (_) { return [fallbackTitle].filter(Boolean); }
   const media = payload && payload.data && payload.data.Media;
-  if (!media) throw new Error("AniList identity was not found");
+  if (!media) return [fallbackTitle].filter(Boolean);
   return [...new Set([
     media.title && media.title.english, media.title && media.title.romaji,
     media.title && media.title.native, ...(media.synonyms || []), fallbackTitle
