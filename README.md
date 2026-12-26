@@ -20,7 +20,7 @@ Tsukiro is the anime application. Its canonical playback infrastructure is maint
 
 ## Provider policy
 
-Playback order remains MegaPlay → Xanime → AnimeParadise. Title discovery may use the faster streaming-catalogue and identity sources in parallel; discovery ranking does not change playback-provider order.
+Playback order is MegaPlay → Xanime → AniZone → AnimeParadise. AniZone is currently Sub-only. AnimeParadise remains a deferred, currently non-working final fallback. Title discovery may use the faster streaming-catalogue and identity sources in parallel; discovery ranking does not change playback-provider order.
 
 ## Deployment safety
 
