@@ -1,10 +1,10 @@
 # Yozora integration preview tools
 
-These standalone tools are included on the `consolidation-integration-v1` preview branch.
+These standalone tools are part of the unified `unified-system-v1` branch.
 
 - `embed-adapter.html` — classify and test direct HLS, direct video, and external embed URLs through the optional Embed Source Adapter.
 - `customization-studio.html` — experiment with the ArtPlayer appearance and controls while keeping the playback engine unchanged.
 
-The Embed Adapter page depends on `src/core/embed-adapter.js`. The Cloudflare Pages preview build copies this module into `_site/src/core/` and checks that the copied file exists.
+Both tools load the canonical modules directly from `packages/yozora-playback/src/`. No duplicate `src/` copy or Pages build-time copy is required.
 
-These pages are isolated development tools. They do not change Tsukiro or any production Worker. The staging proxy smoke workflow is manual-only and requires the `YOZORA_STAGING_WORKER_BASE` repository variable to point to a dedicated staging Worker.
+These pages are isolated development tools. They do not change Tsukiro or any production Worker. The staging proxy smoke workflow is manual-only and targets the isolated `yozora-hls-proxy-unified-staging` Worker through `YOZORA_WORKER_BASE`.
