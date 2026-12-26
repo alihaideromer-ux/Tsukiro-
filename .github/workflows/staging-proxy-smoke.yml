@@ -1,6 +1,8 @@
 name: Staging Proxy Smoke
 
 on:
+  push:
+    branches: [unified-system-v1]
   workflow_dispatch:
     inputs:
       megaplay_test_title:
