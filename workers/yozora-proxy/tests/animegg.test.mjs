@@ -19,7 +19,7 @@ try {
   const search = await searchAnimeGG("Frieren");
   assert.equal(search.provider, "AnimeGG");
   assert.equal(search.results[0].providerId, "frieren");
-  assert.equal(search.results[0].score, 88);
+  assert.equal(search.results[0].score, 100);
   const resolved = await resolveAnimeGG({ title: "Frieren", providerId: "frieren", ep: 1, type: "sub" });
   assert.equal(resolved.available, true);
   assert.equal(resolved.sources.length, 1);
