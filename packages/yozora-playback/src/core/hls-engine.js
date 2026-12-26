@@ -124,7 +124,7 @@ YozoraHLSPlayer.prototype.tryNextCandidate=function(reason){if(this.candidateInd
 YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   options=options||{};
   if(!keepCandidates){this.candidates=source?[source]:[];this.candidateIndex=0;}
-  var self=this,seq=++this.sequence,loadStartedAt=Date.now();
+  var self=this,seq=++this.sequence,loadStartedAt=Date.now(),nativeMilestones={};
   var raw=typeof source==='string'?source:source.url;
   if(!raw||!/^https?:\/\//i.test(raw)){this.state('Invalid HTTP(S) stream URL','bad');return;}
   this.destroy();this.source=source;this.url=raw;this.prepareExternalTracks(source,seq);
@@ -305,7 +305,7 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
         }
         if((type==='timeupdate'||type==='progress')&&now-self.nativeLastDiagnosticAt<4000)return;
         if(type==='timeupdate'||type==='progress')self.nativeLastDiagnosticAt=now;
-        var snapshot=self.nativeSnapshot(type);snapshot.elapsedMs=Date.now()-loadStartedAt;self.emit('native-media',snapshot);
+        var snapshot=self.nativeSnapshot(type);snapshot.elapsedMs=Date.now()-loadStartedAt;self.emit('native-media',snapshot);if(type==='loadedmetadata'||type==='loadeddata'||type==='canplay'||type==='playing'){var milestoneAt=Date.now(),previous=nativeMilestones.lastAt||loadStartedAt;nativeMilestones[type]=milestoneAt;self.emit('native-phase-timing',{event:type,elapsedMs:milestoneAt-loadStartedAt,sincePreviousMs:milestoneAt-previous,previousEvent:nativeMilestones.lastEvent||'source-assigned'});nativeMilestones.lastAt=milestoneAt;nativeMilestones.lastEvent=type;}
       };
       self.video.addEventListener(type,handler);
       self.nativeMediaHandlers.push({video:self.video,type:type,handler:handler});
