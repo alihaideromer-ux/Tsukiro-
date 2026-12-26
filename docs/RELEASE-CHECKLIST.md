@@ -1,7 +1,7 @@
 # Unified staging release checklist
 
-- [ ] Engine unit tests pass on Node 13.14.0 and Node 22.
-- [ ] Proxy unit tests pass on Node 20+.
+- [x] Engine unit tests pass on Node 13.14.0 and Node 22.
+- [x] Proxy unit tests pass on Node 20+.
 - [ ] Proxy integration smoke passes against the staging Worker.
 - [ ] Worker health, title search, identity resolution, HLS master/child playlist, byte-range segment, CORS, and redirect behavior pass.
 - [ ] Japanese/native title discovery returns a verified title identity.
