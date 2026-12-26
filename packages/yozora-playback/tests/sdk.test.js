@@ -12,6 +12,15 @@ test('engine, SDK and stream orchestrator parse as classic browser scripts',func
   new vm.Script(sdk,{filename:'yozora-playback.js'});
   new vm.Script(stream,{filename:'yozora-stream.js'});
 });
+test('external subtitle downloads wait for loadeddata with the gate registered before source assignment',function(){
+  var gate=engine.indexOf("this.video.addEventListener('loadeddata',this.pendingSubtitleStartHandler");
+  var nativeSource=engine.indexOf('this.video.src=url;');
+  var hlsSource=engine.indexOf('hls.loadSource(url);');
+  assert.ok(gate!==-1,'loadeddata gate must be registered');
+  assert.ok(nativeSource!==-1&&hlsSource!==-1,'both playback paths must remain present');
+  assert.ok(gate<nativeSource&&gate<hlsSource,'subtitle gate must be installed before either source is assigned');
+  assert.ok(engine.indexOf('self.video.readyState>=2')===-1,'readyState must not bypass the loadeddata event');
+});
 test('standalone discovery-to-stream preview inline script parses',function(){
   var scripts=preview.match(/<script>([\s\S]*?)<\/script>/g)||[];
   assert.ok(scripts.length,'preview harness should include an inline application script');
