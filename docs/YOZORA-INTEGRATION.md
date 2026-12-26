@@ -46,6 +46,13 @@ Validation at this candidate commit:
 
 The candidate is not approved for production rollout. PR #26 remains draft and unmerged.
 
+## Centralized configuration (implemented on this branch)
+
+- `yozora-config.js` is now the single source of truth for the Yozora SDK repository/immutable commit, Worker base URL, and proxy path.
+- `watch.html` loads that configuration before its player bootstrap and reads all three values from it.
+- The existing SDK pin (`b207789ad10e9a27084b38113263a20e1321860a`) and existing Worker hostname were preserved exactly. This change does not switch to the candidate SDK or staging/production Worker.
+- The configuration is deliberately isolated on this branch and has not been deployed or merged.
+
 ## Integration contract
 
 1. Tsukiro calls the Yozora Stream Orchestrator for title search, provider selection, resolution, fallback, and session restoration.
