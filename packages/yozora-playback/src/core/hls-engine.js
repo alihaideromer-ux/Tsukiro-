@@ -161,7 +161,7 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
     if(Hls.Events.MANIFEST_LOADED)hls.on(Hls.Events.MANIFEST_LOADED,function(event,data){self.emit('manifest-loaded',{elapsedMs:Date.now()-loadStartedAt,levels:(data.levels||[]).length});});
     if(Hls.Events.LEVEL_LOADED)hls.on(Hls.Events.LEVEL_LOADED,function(event,data){self.emit('level-loaded',{elapsedMs:Date.now()-loadStartedAt,details:data.details||null});});
     if(Hls.Events.FRAG_LOADING)hls.on(Hls.Events.FRAG_LOADING,function(event,data){var frag=data.frag||{};self.emit('fragment-loading',{elapsedMs:Date.now()-loadStartedAt,sn:frag.sn==null?null:frag.sn,type:frag.type||null});});
-    if(Hls.Events.FRAG_LOADED)hls.on(Hls.Events.FRAG_LOADED,function(event,data){var frag=data.frag||{};self.emit('fragment-loaded',{elapsedMs:Date.now()-loadStartedAt,sn:frag.sn==null?null:frag.sn,type:frag.type||null,stats:data.stats?{loaded:data.stats.loaded,total:data.stats.total,tload:data.stats.tload,tfirst:data.stats.tfirst,tbuffered:data.stats.tbuffered}:null});});
+    if(Hls.Events.FRAG_LOADED)hls.on(Hls.Events.FRAG_LOADED,function(event,data){var frag=data.frag||{};self.emit('fragment-loaded',{elapsedMs:Date.now()-loadStartedAt,sn:frag.sn==null?null:frag.sn,type:frag.type||null,stats:data.stats?{loaded:data.stats.loaded,total:data.stats.total,trequest:data.stats.trequest,tload:data.stats.tload,tfirst:data.stats.tfirst,tbuffered:data.stats.tbuffered}:null});});
     function publishTracks(reason){
       if(seq!==self.sequence)return;
       var audio=(hls.audioTracks||[]).map(function(t,i){return {index:i,name:t.name||t.lang||('Audio '+(i+1)),lang:t.lang||''};});
