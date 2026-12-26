@@ -35,7 +35,7 @@
 
 - Playback engine unit suite passed on Node 13.14.0 and Node 22 in the completed CI runs after the resume fix.
 - Proxy Worker unit suite passed in completed CI runs.
-- Continue Watching resume behavior was manually confirmed by the user on the unified preview; broader progress-persistence checks remain open.
+- Continue Watching and broader progress-persistence runtime verification are deferred to the post-consolidation bug backlog.
 - Native HLS startup optimization was confirmed in user testing; one measured run reached first frame about 2.3 seconds after source return.
 - Staging Worker telemetry previously showed successful MegaPlay and Xanime playlist/media requests and subtitle requests (HTTP 200).
 - All six Lab HTML entrypoints were checked for valid local script/style references; no missing paths or legacy `../src/` package references remained after the Lab wiring consolidation.
@@ -46,7 +46,7 @@
 - Verify Worker health, HLS master/child playlist rewriting, byte-range segment delivery, CORS, redirects, and title/identity routes.
 - Verify Japanese/native title discovery against a known identity.
 - Verify MegaPlay playback, Xanime fallback playback, and AnimeParadise fallback or explicitly record its unavailable status.
-- Complete watch-page checks for sub/dub selection, quality, audio tracks, subtitles, and broader progress persistence after consolidation. The Continue Watching resume fix itself has already been manually confirmed by the user.
+- Playback UI and Continue Watching runtime verification are deferred to the post-consolidation bug backlog; do not block consolidation on these defects.
 - Record end-to-end discovery → source → metadata → first-frame timings.
 - Perform a final integrated review of the app, playback package, Worker, and Lab contract before considering a merge.
 
