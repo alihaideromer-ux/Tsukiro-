@@ -15,7 +15,7 @@ function corsHeaders(request, env) {
   const headers = new Headers({
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Range, Content-Type",
-    "Access-Control-Expose-Headers": "Content-Range, Accept-Ranges, Content-Length, Content-Type, Server-Timing, X-Yozora-Upstream-TTFB-Ms, X-Yozora-Upstream-Status",
+    "Access-Control-Expose-Headers": "Content-Range, Accept-Ranges, Content-Length, Content-Type, Server-Timing, X-Yozora-Upstream-TTFB-Ms, X-Yozora-Upstream-Status, X-Yozora-Request-ID",
     "Timing-Allow-Origin": origin || "*",
     "Vary": "Origin"
   });
