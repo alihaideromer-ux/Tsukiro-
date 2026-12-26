@@ -147,7 +147,7 @@ test('fatal HLS fragment network errors advance to the next source candidate',fu
   FakeHls.prototype.recoverMediaError=function(){};
   var context={window:{Hls:FakeHls},URL:URL,setTimeout:function(callback){timers.push(callback);return timers.length;},clearTimeout:function(){},fetch:function(){}};
   vm.runInNewContext(engine,context);
-  var video={readyState:0,networkState:0,pause:function(){},removeAttribute:function(){},load:function(){},canPlayType:function(){return '';}};
+  var video={readyState:0,networkState:0,pause:function(){},removeAttribute:function(){},load:function(){},addEventListener:function(){},removeEventListener:function(){},canPlayType:function(){return '';}};
   var player=new context.window.YozoraHLSPlayer({video:video,onEvent:function(type,detail){events.push({type:type,detail:detail});}});
   player.loadCandidates([{url:'https://one.test/master.m3u8',provider:'One'},{url:'https://two.test/master.m3u8',provider:'Two'}]);
   activeHls.handlers[FakeHls.Events.ERROR](null,{type:'networkError',details:'fragLoadError',fatal:true,response:{code:403},url:'https://one.test/segment.ts',frag:{url:'https://one.test/segment.ts',type:'main',sn:1}});
