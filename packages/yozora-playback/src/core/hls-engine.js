@@ -285,6 +285,9 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   // Native HLS is the fallback for Safari/iOS when hls.js/MSE is unavailable.
   if(this.video.canPlayType('application/vnd.apple.mpegurl')){
     this.onTracks({audio:[],subtitles:this.externalTrackEntries.map(function(t){return {key:t.key,index:t.index,name:t.name,lang:t.lang,external:true};})});
+    // Playback has been explicitly requested; allow native HLS to fetch the first media segment immediately.
+    // The player UI defaults to preload=metadata, which can leave native HLS waiting after metadata is ready.
+    this.video.preload='auto';
     this.video.src=url;
     this.emit('native-source-assigned',{elapsedMs:Date.now()-loadStartedAt,url:url});
     // Native HLS hides fragment requests from JavaScript; report media lifecycle and buffer progress.
