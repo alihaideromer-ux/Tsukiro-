@@ -139,21 +139,19 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
       if(!self.tryNextCandidate('watchdog-timeout'))self.state('No playable media after 15 seconds','bad');
     }
   },15000);
+  // Register the subtitle gate before assigning any media source. This makes
+  // the actual loadeddata event the only trigger for optional subtitle requests,
+  // including browsers whose readyState advances ahead of our event diagnostics.
+  this.pendingSubtitleStartHandler=function(){
+    var handler=self.pendingSubtitleStartHandler;
+    self.pendingSubtitleStartHandler=null;
+    if(handler){try{self.video.removeEventListener('loadeddata',handler);}catch(e){}}
+    if(seq===self.sequence)self.loadExternalTracks(seq);
+  };
+  this.video.addEventListener('loadeddata',this.pendingSubtitleStartHandler,{once:true});
   function ready(){
     if(seq!==self.sequence)return;
     if(resume>0){try{self.video.currentTime=resume;}catch(e){}}
-    // External subtitle files are optional and can number up to twelve. Wait
-    // until the first media data is available before downloading them, so their
-    // requests cannot compete with the initial playlist/segment startup.
-    if(self.video.readyState>=2){
-      self.loadExternalTracks(seq);
-    }else{
-      self.pendingSubtitleStartHandler=function(){
-        self.pendingSubtitleStartHandler=null;
-        if(seq===self.sequence)self.loadExternalTracks(seq);
-      };
-      self.video.addEventListener('loadeddata',self.pendingSubtitleStartHandler,{once:true});
-    }
     var p=self.video.play();
     if(p&&p.then)p.then(function(){self.state('Playing','good');}).catch(function(){self.state('Ready — press play','good');});
   }
