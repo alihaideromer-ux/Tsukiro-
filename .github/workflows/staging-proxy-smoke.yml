@@ -41,7 +41,8 @@ jobs:
       - name: "Test staging Worker health, HLS rewrite and segment delivery"
         run: "node tools/yozora-lab/scripts/staging-proxy-smoke.mjs"
 
-      - name: "Test candidate Japanese title search and MegaPlay direct lookup"
+      - name: "Advisory: test external provider discovery and MegaPlay title lookup"
+        continue-on-error: true
         run: "node tools/yozora-lab/scripts/staging-provider-smoke.mjs"
 
       - name: "Test live proxy delivery and browser-like upstream headers"
