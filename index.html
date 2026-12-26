@@ -444,12 +444,12 @@ function thumb(th,u){
   im.onload=()=>{im.classList.add("on");setTimeout(done,600)};im.onerror=()=>{im.remove();done()};
   th.append(im);im.src=u;
 }
-function watchUrl(it,n,name){const q=new URLSearchParams({title:it.title||"Anime",episode:String(n||1),name:String(name||("Episode "+(n||1)))});if(it.id&&it.id[0]==="a")q.set("anilistId",it.id.slice(1));if(it.tm&&it.tm.id)q.set("tmdbId",String(it.tm.id));if(it.tm&&it.tm.type)q.set("tmdbType",it.tm.type);return "watch.html?"+q.toString()}
+function watchUrl(it,n,name){const q=new URLSearchParams({title:it.title||"Anime",episode:String(n||1),name:String(name||("Episode "+(n||1)))});if(it.id&&it.id[0]==="a")q.set("anilistId",it.id.slice(1));if(it.malId)q.set("malId",String(it.malId));if(it.tm&&it.tm.id)q.set("tmdbId",String(it.tm.id));if(it.tm&&it.tm.type)q.set("tmdbType",it.tm.type);return "watch.html?"+q.toString()}
 async function episodes(it){
   const box=$("#p1");box.innerHTML='<p class="note">Loading episodes…</p>';
   let list=[];
   if(it.tm){if(it.tm.type==="tv")try{const j=await tmdb(`tv/${it.tm.id}/season/1`);list=j.episodes.map(e=>({n:e.episode_number,t:e.name,img:e.still_path&&IMG+"w300"+e.still_path,d:e.air_date}))}catch(e){}}
-  else if(it.id[0]!=="d")try{const j=await zip(it);list=Object.entries(j.episodes||{}).filter(([n])=>/^\d+$/.test(n)).sort((a,b)=>a[0]-b[0]).map(([n,e])=>({n,t:e.title?.en||e.title?.["x-jat"],img:e.image,d:e.airdate}))}catch(e){}
+  else if(it.id[0]!=="d")try{const j=await zip(it);it.malId=Number(j.mappings&&j.mappings.mal_id)||Number(it.malId)||0;list=Object.entries(j.episodes||{}).filter(([n])=>/^\d+$/.test(n)).sort((a,b)=>a[0]-b[0]).map(([n,e])=>({n,t:e.title?.en||e.title?.["x-jat"],img:e.image,d:e.airdate}))}catch(e){}
   if(shown!==it)return;
   box.innerHTML=list.length?"":'<p class="note">No episode list available for this title.</p>';
   list.forEach(e=>{const row=document.createElement("a");row.className="ep";row.href=watchUrl(it,e.n,e.t||"Episode "+e.n);row.setAttribute("aria-label","Play "+it.title+" episode "+e.n);row.innerHTML=`<div class="th"></div><div>${e.n}. ${esc(e.t||"Episode "+e.n)}<small>${esc(e.d||"")}</small></div>`;box.append(row);
@@ -491,8 +491,8 @@ function fill(it){
   $(".g").innerHTML=(it.genres.length?it.genres:tgen.get(it.id)||[]).map(x=>`<span>${esc(x)}</span>`).join("");
   tab("p0");details(it);
 }
-const FIELDS="id title{english romaji} format status seasonYear episodes duration genres description coverImage{extraLarge} bannerImage";
-const fromAni=m=>({id:"a"+m.id,title:m.title.english||m.title.romaji,alt:m.title.romaji,sub:[cap(m.format).toUpperCase(),m.seasonYear].filter(Boolean).join(" • "),art:img(m.coverImage.extraLarge),hero:img(m.bannerImage||m.coverImage.extraLarge),meta:[(m.format||"").replace("_"," "),cap(m.status),m.seasonYear,m.episodes&&m.episodes+" eps",m.duration&&m.duration+"m"],genres:m.genres.slice(0,3),desc:plain(m.description)});
+const FIELDS="id idMal title{english romaji} format status seasonYear episodes duration genres description coverImage{extraLarge} bannerImage";
+const fromAni=m=>({id:"a"+m.id,malId:Number(m.idMal)||0,title:m.title.english||m.title.romaji,alt:m.title.romaji,sub:[cap(m.format).toUpperCase(),m.seasonYear].filter(Boolean).join(" • "),art:img(m.coverImage.extraLarge),hero:img(m.bannerImage||m.coverImage.extraLarge),meta:[(m.format||"").replace("_"," "),cap(m.status),m.seasonYear,m.episodes&&m.episodes+" eps",m.duration&&m.duration+"m"],genres:m.genres.slice(0,3),desc:plain(m.description)});
 async function anilist(list){
   const args=x=>["type:ANIME","isAdult:false","sort:"+x.sort,x.status&&"status:"+x.status,x.format&&"format:"+x.format,x.genre&&"genre:"+JSON.stringify(x.genre),x.year&&"seasonYear:"+x.year,x.pop&&"popularity_greater:"+x.pop].filter(Boolean).join(",");
   const j=await getJSON("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({query:`{${list.map((x,k)=>`s${k}:Page(perPage:12){media(${args(x)}){${FIELDS}}}`).join("")}}`})});
