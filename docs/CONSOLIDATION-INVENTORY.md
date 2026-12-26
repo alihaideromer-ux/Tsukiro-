@@ -40,14 +40,14 @@ Separate progressive-discovery branch:
 - PR #24: `megaplay-hls-reference-v1`, head `c7596998683b181f0d64af6229d7a32bd588ad04`.
 - PR #26: `consolidation-integration-v1`, head `c951ac642ec8c61159b53b80ed551edb691fffb3`, based on PR #24.
 - PR #26 adds optional embed adapter, player customization studio, and staging smoke-test tooling. It does not include the PR #22 → #23 → #25 dependency stack.
-- The PR #24 and PR #23/25 lines have diverged. They must be reconciled at source level; do not replace one SDK pin with the other and assume all features survive.
+- The PR #24 and PR #23/25 lines have diverged. Source inspection confirms the PR #25 head already has per-provider progressive `onResults` updates, a first-useful-result early return, and a separate first-confident-match fast auto-selection path. Therefore the discovery implementation from PR #25 preserves both discovery behaviors; do not overwrite it with PR #24's simpler progressive-search method. Port only the compatible PR #24 MegaPlay HLS profile/recovery changes into the PR #25 engine source, then add the independent PR #26 embed/studio/smoke-test tools selectively.
 
 ## Proxy work to preserve
 
 - PR #11 `provider-identity-fast-paths-v1`, head `9780a600f1b6d73bb732f38f11e79822fecb1842`: direct Xanime and AnimeParadise identity resolution.
 - PR #13 `megaplay-browser-request-headers-v1`, head `5597d424995d5d0e24048459bd5eef5a445c55a3`: browser-like upstream User-Agent to address MegaPlay media delivery.
 - PR #7 `engine-anime-sdk-megaplay-v1`, head `048584d76fccac91414b24bff69938c6124cc5fe`: MegaPlay discovery fallback. Confirm its code is present in the selected proxy lineage before migration.
-- Proxy PR #13 is stacked on PR #11, and its branch is one commit behind the PR #11 base according to compare results. Reconcile that small divergence rather than blindly merging.
+- Proxy PR #13 is stacked on PR #11 and its current `src/megaplay.mjs` already contains the Anikoto paginated-catalogue fallback observed in the earlier MegaPlay work. Preserve this file when consolidating. The PR #13 branch also includes provider-identity paths and the browser-like upstream User-Agent.
 
 ## Known validation evidence and gaps
 
@@ -71,3 +71,11 @@ Separate progressive-discovery branch:
 ## Safety
 
 No PRs were merged and no production application, SDK pin, or Worker was changed during this inventory.
+
+
+## Confirmed source-level consolidation decisions
+
+- Use engine PR #25 head as the base for the unified playback package: it contains PR #22 fast auto-selection, PR #23 provider-identity/buffer reliability, and PR #25 deferred external subtitles. Its current search method already streams results as providers return and returns the first useful result early.
+- Port PR #24's MegaPlay-specific HLS profile and bounded transient network restart into that engine base; do not replace the PR #25 discovery method with PR #24's older method.
+- Use proxy PR #13 head as the unified Worker base. It contains provider-identity handling, the MegaPlay Anikoto lookup path, and the browser-like Chrome User-Agent.
+- Keep the PR #26 optional embed adapter, customization studio, and manual staging smoke workflows as separate optional tools. Do not take PR #26's engine core files wholesale over the PR #25 stack.
