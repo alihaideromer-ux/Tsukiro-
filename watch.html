@@ -142,7 +142,7 @@ async function checkWorker(){
  }
 }
 
-var logPaused=false;function log(message){if(logPaused)return;var t=new Date().toLocaleTimeString();$('log').textContent=(t+'  '+message+'\n'+$('log').textContent).slice(0,12000);}
+var logPaused=false;function log(message){if(logPaused)return;var t=new Date().toLocaleTimeString();$('log').textContent=(t+'  '+message+'\n'+$('log').textContent).slice(0,12000);}log('Continue Watching lookup · '+progressId+' · '+(resumeEntry?'saved position '+formatTime(resumeAt):'no saved position found'));
 var timing={attemptStarted:0,sourceAt:0,metadataReady:false,firstFrame:false,searchStarted:0,searchReported:false};
 function elapsed(start){return start?Math.max(0,Date.now()-start):0;}
 function timingLog(label,start){if(start)log('TIMING · '+label+' · '+elapsed(start)+' ms');}
