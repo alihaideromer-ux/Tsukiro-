@@ -26,5 +26,3 @@ jobs:
           node-version: 22
       - run: npm test
         working-directory: workers/yozora-proxy
-      - run: npm run test:integration
-        working-directory: workers/yozora-proxy

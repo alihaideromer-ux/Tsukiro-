@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 
-const proxyBase = process.env.PROXY_BASE || "https://yozora-hls-proxy.alihaideromer.workers.dev/proxy/stream";
+const proxyBase = String(process.env.PROXY_BASE || "").replace(/\\/+$/, "");
+assert.ok(proxyBase, "Set PROXY_BASE to the dedicated staging Worker /proxy/stream URL; production is never used as a default.");
+assert.equal(new URL(proxyBase).hostname, "yozora-hls-proxy-staging.alihaideromer.workers.dev", "Live integration tests are restricted to the staging Worker.");
 const sources = {
   aes: "https://samplefiles-cdn.com/streaming/hls/aes128/playlist.m3u8",
   fmp4: "https://samplefiles-cdn.com/streaming/hls/fmp4/playlist.m3u8"
