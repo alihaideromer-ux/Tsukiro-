@@ -54,7 +54,7 @@ button.secondary{border:1px solid var(--line);background:#19191e;color:#fff;bord
 <section class="panel">
 <h2>Choose a title match</h2>
 <div class="row"><input id="search" type="search" autocomplete="off" placeholder="Search across streaming providers"><button class="secondary" id="searchBtn">Search</button></div>
-<div class="results" id="results"></div>
+<div class="row"><button class="secondary" id="directMegaPlay" type="button">Try MegaPlay directly</button></div><div class="note">Use direct lookup when a title is missing from the search results. MegaPlay receives the title text without requiring an AniList or MAL match.</div><div class="results" id="results"></div>
 </section>
 <section class="panel"><div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">Playback diagnostics</h2><div class="row"><button class="secondary" id="pauseLog" type="button">Pause log</button><button class="secondary" id="copyLog" type="button">Copy log</button></div></div><div class="log" id="log"></div><div class="note" id="logStatus">Live diagnostics · newest messages appear first.</div></section>
 </main>
@@ -156,6 +156,20 @@ function searchTitles(query,auto){
     return result;
   });
 }
+function searchMegaPlayDirect(){
+  var query=String($('search').value||title||'').trim();
+  if(!stream){status('Shared stream orchestrator is not ready.','bad');return;}
+  if(!query){status('Enter a title to try MegaPlay directly.','bad');return;}
+  try{
+    stream.select({id:0,malId:0,title:query,provider:'MegaPlay title lookup'});
+    selected=stream.selected;mode='sub';stream.setMode(mode);
+    $('sub').disabled=false;$('dub').disabled=false;
+    $('matchNote').textContent='Direct title lookup · '+query+' · no catalogue identity required.';
+    $('discoveryNote').textContent='Sending title text directly to MegaPlay. Xanime and AnimeParadise remain fallback providers if MegaPlay cannot resolve it.';
+    log('Manual MegaPlay title lookup · '+query+' · bypassing title discovery results.');
+    resolve();
+  }catch(error){status(error.message,'bad');log('Direct MegaPlay lookup error · '+error.message);}
+}
 function resolve(){
   if(!stream||!selected){status('Search and select a valid anime title first.','bad');return Promise.resolve();}
   stream.setMode(mode);
@@ -195,6 +209,7 @@ $('dub').addEventListener('click',function(){if(!selected){status('Title search 
 $('retry').addEventListener('click',function(){if(selected)resolve();else searchTitles($('search').value||title,false);});
 $('alternate').addEventListener('click',function(){resolveAlternate();});
 $('searchBtn').addEventListener('click',function(){searchTitles($('search').value,false);});
+ $('directMegaPlay').addEventListener('click',searchMegaPlayDirect);
 $('search').addEventListener('keydown',function(e){if(e.key==='Enter')searchTitles(this.value,false);});
 checkWorker();stream.restoreSession().then(function(result){if(result&&result.restored){mode=stream.mode;log('Session restore complete · skipped title discovery.');return;}if(directAniListId||directMalId){stream.select({id:directAniListId,malId:directMalId,title:title,provider:'Tsukiro identity'});selected=stream.selected;log('Direct title identity · '+(directAniListId?'AniList '+directAniListId:'')+(directMalId?' · MAL '+directMalId:'')+' · skipping redundant discovery.');return resolve();}log('No reusable playback session · starting normal title discovery.');return searchTitles(title,true).then(function(found){if(selected||(found&&found.results&&found.results.length))return found;stream.select({id:0,malId:0,title:title,provider:'MegaPlay title lookup'});selected=stream.selected;log('Discovery returned no matches · attempting MegaPlay title-based lookup.');return resolve();});}).catch(function(error){log('Session restore failed · '+error.message+' · starting normal title discovery.');return searchTitles(title,true);});
 })();
