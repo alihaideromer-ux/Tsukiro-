@@ -1,86 +1,87 @@
 # Tsukiro × Yozora Integration Boundary
 
-Status: integration planning baseline  
-Date: 2026-12-26  
+Status: active integration branch  
+Date: 2026-12-27  
 Target branch: `yozora-integration-boundary-v1`
 
 ## Ownership
 
 - **Tsukiro owns the application:** catalogue and title pages, watch-page layout, episode navigation, user-facing controls, continue-watching UI, and persisted viewing progress.
 - **Yozora owns playback infrastructure:** HLS engine, player SDK, stream/provider orchestration, source resolution and fallback, proxy contract, and playback diagnostics.
-- Tsukiro should consume Yozora through its public SDK surface. Do not duplicate HLS parsing, provider resolution, or proxy logic inside Tsukiro.
+- Tsukiro consumes Yozora through its public SDK surface. Do not duplicate HLS parsing, provider resolution, or proxy logic inside Tsukiro.
 
-## Current observed integration
+## Consolidated Yozora engine
 
-Tsukiro `main` at `19d14dd39243b1e3764f711745184d6834cd5c97` already loads these Yozora assets from jsDelivr:
+Yozora PR #28 was merged into Yozora `main`.
 
-- `src/core/hls-engine.js`
-- `src/yozora-playback.js`
-- `src/yozora-stream.js`
+- Repository: `alihaideromer-ux/Yozora-Playback-Engine`
+- Consolidated commit: `439a5bed1c71cadf238140c19257521ff6b12804`
+- Merged PR: [Yozora PR #28](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/28)
 
-Current pinned Yozora commit in `watch.html`:
-`b207789ad10e9a27084b38113263a20e1321860a`
+The consolidated engine includes the shared HLS/player SDK, stream orchestration, fast title discovery, provider identity paths, saved-session restoration, provider fallback, MegaPlay fragment failover, diagnostics, and the associated engineering tools and tests.
 
-Current Worker configured in `watch.html`:
-`https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev`
+## Worker environments
 
-The connected Cloudflare account currently exposes the separate production and staging Workers:
+- Production Worker: `https://yozora-hls-proxy.alihaideromer.workers.dev`
+- Staging Worker: `https://yozora-hls-proxy-staging.alihaideromer.workers.dev`
+- Existing legacy hostname previously used by Tsukiro: `https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev`
 
-- Production: `https://yozora-hls-proxy.alihaideromer.workers.dev`
-- Staging: `https://yozora-hls-proxy-staging.alihaideromer.workers.dev`
+The legacy hostname was not found in the connected Cloudflare account inventory. Its ownership and status remain unverified.
 
-The older hostname in Tsukiro was not found in the connected account inventory. It may belong to another account; treat its ownership and status as unverified.
+**Environment rule:** Cloudflare Pages preview deployments use the staging Worker. Other hosts retain the existing legacy Worker until a production migration is explicitly approved. Cloudflare Pages is the integration preview and validation target; Vercel preview health checks are not a rollout gate.
 
-## Candidate engine status
+No production Worker migration has been made.
 
-Yozora candidate branch: `consolidation-integration-v1`  
-Candidate commit: `c951ac642ec8c61159b53b80ed551edb691fffb3`  
-Candidate PR: [Yozora PR #26](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/26)
+## Tsukiro integration branch
 
-Validation at this candidate commit:
+- Branch: `yozora-integration-boundary-v1`
+- Review PR: [Tsukiro PR #9](https://github.com/alihaideromer-ux/Tsukiro-/pull/9)
+- Base branch: `main` (unchanged)
+- Current integration SDK pin: `439a5bed1c71cadf238140c19257521ff6b12804`
 
-- Playback Engine automated tests: passed.
-- Staging Worker transport: 4/4 passed (health, HLS playlist, child playlist, byte-range segment delivery).
-- Live Japanese title discovery: unresolved; upstream AniList/Xanime/AnimeParadise requests failed and Kitsu returned no matches.
-- MegaPlay title-only lookup: unresolved for the configured test title because no AniList, MAL, or Anikoto episode mapping was found.
+The branch contains:
 
-The candidate is not approved for production rollout. PR #26 remains draft and unmerged.
+- `yozora-config.js` as the single source of truth for SDK repository/commit, Worker base URL, environment, and proxy path.
+- `watch.html` loading the config before player startup and using the same Worker base for the orchestrator and playback proxy.
+- This integration contract and rollout record.
 
-## Centralized configuration (implemented on this branch)
+The SDK pin update was merged into this integration branch through Tsukiro PR #11. Tsukiro `main` remains untouched.
 
-- `yozora-config.js` is now the single source of truth for the Yozora SDK repository/immutable commit, Worker base URL, and proxy path.
-- `watch.html` loads that configuration before its player bootstrap and reads all three values from it.
-- The existing SDK pin (`b207789ad10e9a27084b38113263a20e1321860a`) is preserved.
-- Vercel preview hosts route to the dedicated staging Worker (`yozora-hls-proxy-staging`) for health and integration testing. Non-preview deployments retain the existing legacy Worker host until a production migration is approved.
-- This preview-only routing does not promote staging or change the production Worker. The branch remains isolated and unmerged.
+## Current validation
+
+- Consolidated Yozora engine checks passed, including Node 13.14.0, Node 22, Cloudflare Pages, and staging transport smoke tests.
+- The Tsukiro Cloudflare Pages preview deployment completed successfully.
+- User confirmed that playback starts in the Cloudflare Pages preview.
+- Vercel preview Worker health-check failure is intentionally out of scope; Vercel is not the integration validation target.
+
+Remaining watch-page regression checks before production rollout:
+
+- Sub and dub source selection.
+- Provider fallback and alternate-source selection.
+- HLS quality and audio-track selection.
+- Subtitle selection and display.
+- Resume/session restoration and continue-watching progress persistence.
 
 ## Integration contract
 
-1. Tsukiro calls the Yozora Stream Orchestrator for title search, provider selection, resolution, fallback, and session restoration.
+1. Tsukiro calls the Yozora Stream Orchestrator for title search, provider selection, resolution, fallback, and playback-session restoration.
 2. Tsukiro passes the selected stream/source to the Yozora Playback SDK; Yozora owns HLS loading, quality/audio/subtitle tracks, recovery, and player lifecycle.
 3. Tsukiro may observe playback events and read the video element for progress persistence, but must not create a second playback engine or independently resolve provider URLs.
-4. The Worker base URL is a single environment/configuration value shared by the orchestrator and playback proxy. Do not leave the orchestrator and player pointed at different Worker hosts.
+4. The Worker base URL is one configuration value shared by the orchestrator and playback proxy. Do not point them at different Worker hosts.
 5. Keep provider priority and fallback policy in the orchestrator, not duplicated in page event handlers.
 6. Keep session/progress keys namespaced by Tsukiro's title/episode identity. Tsukiro remains the owner of long-term watch progress; Yozora session restoration is a playback-session convenience.
 
-## Rollout gates
+## Production rollout gates
 
-Do not change Tsukiro's production SDK pin or Worker host until all are true:
+Do not change Tsukiro's production SDK pin or Worker host until:
 
-- The selected Yozora commit is fixed and its public SDK methods are verified against Tsukiro's calls.
-- The chosen Worker deployment is confirmed to implement the exact routes and request parameters used by that SDK version.
-- A staging test demonstrates Japanese/native-title discovery with at least one real title.
-- A staging test demonstrates MegaPlay resolution for a title already confirmed playable in the catalogue.
-- Manual watch-page checks pass for sub/dub, provider fallback, HLS playback, quality, audio, subtitles, resume, and progress persistence.
-
-## Safe next implementation sequence
-
-1. Keep this branch isolated from Tsukiro `main`.
-2. Resolve and document the Worker/API contract using the staging Worker only.
-3. Add a small Tsukiro-side Yozora configuration boundary (one SDK version and one Worker base), without changing watch-page behavior.
-4. Run the existing watch-page regression checks against staging.
-5. Only after those checks pass, prepare a separate reviewable PR for the Tsukiro integration change.
+- The selected Yozora commit and its public SDK methods are verified against Tsukiro's calls.
+- The selected production Worker is confirmed to implement the exact routes and request parameters used by that SDK version.
+- The remaining watch-page regression checks above pass against the Cloudflare Pages preview and staging Worker.
+- The user explicitly approves the production rollout.
 
 ## Safety boundary
 
-No changes to Tsukiro `main`, Yozora `main`, PR #26 merge state, or the production Worker are authorized by this planning branch.
+- Keep the integration branch isolated until review and explicit merge approval.
+- Do not change Tsukiro `main` or its production Worker as part of preview validation.
+- Do not promote the staging Worker or switch Tsukiro production to the new production Worker without explicit approval.
