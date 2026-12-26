@@ -5,7 +5,7 @@ var vm=require('vm');
 var engine=fs.readFileSync(__dirname+'/../src/core/hls-engine.js','utf8');
 var sdk=fs.readFileSync(__dirname+'/../src/yozora-playback.js','utf8');
 var stream=fs.readFileSync(__dirname+'/../src/yozora-stream.js','utf8');
-var preview=fs.readFileSync(__dirname+'/../preview/index.html','utf8');
+var preview=fs.readFileSync(__dirname+'/../../../tools/yozora-lab/index.html','utf8');
 function test(name,fn){try{fn();process.stdout.write('✓ '+name+'\\n');}catch(error){process.stderr.write('✗ '+name+'\\n'+error.stack+'\\n');process.exitCode=1;}}
 test('engine, SDK and stream orchestrator parse as classic browser scripts',function(){
   new vm.Script(engine,{filename:'hls-engine.js'});
