@@ -9,7 +9,7 @@ function YozoraHLSPlayer(options){
   this.onState=options.onState||function(){};
   this.onLevels=options.onLevels||function(){};
   this.onTracks=options.onTracks||function(){};
-  this.instance=null;this.sequence=0;this.mediaFailureHandledSeq=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];this.generatedTextTracks=[];this.pendingExternalTrackKey='';this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;this.nativeStallTimer=null;this.nativeStallStartedAt=0;this.nativeStallReported=false;this.nativeHasPlayed=false;
+  this.instance=null;this.sequence=0;this.mediaFailureHandledSeq=0;this.watchdog=null;this.url='';this.source=null;this.candidates=[];this.candidateIndex=0;this.externalTrackElements=[];this.externalTrackEntries=[];this.generatedTextTracks=[];this.pendingExternalTrackKey='';this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;this.nativeStallTimer=null;this.nativeStallStartedAt=0;this.nativeStallReported=false;this.nativeHasPlayed=false;this.resumeMediaHandlers=[];this.resumeTimer=null;
 }
 YozoraHLSPlayer.prototype.emit=function(type,detail){this.onEvent(type,detail||{});};
 YozoraHLSPlayer.prototype.getHlsConfig=function(source){
@@ -111,6 +111,9 @@ YozoraHLSPlayer.prototype.loadExternalTracks=function(sequence){
 };
 YozoraHLSPlayer.prototype.destroy=function(){
   this.stopWatchdog();
+  if(this.resumeTimer){clearTimeout(this.resumeTimer);this.resumeTimer=null;}
+  (this.resumeMediaHandlers||[]).forEach(function(item){try{item.video.removeEventListener(item.type,item.handler);}catch(e){}});
+  this.resumeMediaHandlers=[];
   if(this.pendingSubtitleStartHandler){try{this.video.removeEventListener('loadeddata',this.pendingSubtitleStartHandler);}catch(e){}this.pendingSubtitleStartHandler=null;}
   (this.nativeMediaHandlers||[]).forEach(function(item){try{item.video.removeEventListener(item.type,item.handler);}catch(e){}});
   this.nativeMediaHandlers=[];this.nativeLastDiagnosticAt=0;
@@ -149,11 +152,69 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
     if(seq===self.sequence)self.loadExternalTracks(seq);
   };
   this.video.addEventListener('loadeddata',this.pendingSubtitleStartHandler,{once:true});
-  function ready(){
-    if(seq!==self.sequence)return;
-    if(resume>0){try{self.video.currentTime=resume;}catch(e){}}
+  var playbackStarted=false,resumeApplied=resume<=0,resumeTarget=resume;
+  function clearResumeWait(){
+    if(self.resumeTimer){clearTimeout(self.resumeTimer);self.resumeTimer=null;}
+    (self.resumeMediaHandlers||[]).forEach(function(item){try{item.video.removeEventListener(item.type,item.handler);}catch(e){}});
+    self.resumeMediaHandlers=[];
+  }
+  function startPlayback(){
+    if(seq!==self.sequence||playbackStarted)return;
+    playbackStarted=true;
+    clearResumeWait();
     var p=self.video.play();
     if(p&&p.then)p.then(function(){self.state('Playing','good');}).catch(function(){self.state('Ready — press play','good');});
+  }
+  function resumeRanges(){
+    var ranges=[];
+    try{for(var i=0;i<self.video.seekable.length;i++)ranges.push({start:self.video.seekable.start(i),end:self.video.seekable.end(i)});}catch(e){}
+    return ranges;
+  }
+  function attemptResume(trigger,force){
+    if(seq!==self.sequence||resumeApplied)return resumeApplied;
+    var duration=Number(self.video.duration),ranges=resumeRanges(),hasRange=false;
+    for(var i=0;i<ranges.length;i++){if(resumeTarget>=ranges[i].start-1&&resumeTarget<=ranges[i].end+1){hasRange=true;break;}}
+    if(isFinite(duration)&&duration>0&&resumeTarget>=duration)resumeTarget=Math.max(0,duration-1);
+    if(!force&&!hasRange&&trigger!=='loadeddata'&&trigger!=='canplay'&&trigger!=='progress'&&trigger!=='durationchange'&&trigger!=='seeked'&&trigger!=='timeupdate'){
+      self.emit('resume-pending',{target:resumeTarget,trigger:trigger,duration:isFinite(duration)?duration:null,seekable:ranges,currentTime:Number(self.video.currentTime)||0});
+      return false;
+    }
+    try{
+      self.video.currentTime=resumeTarget;
+      var actual=Number(self.video.currentTime)||0,seeking=!!self.video.seeking;
+      self.emit('resume-seek-attempt',{target:resumeTarget,actual:actual,seeking:seeking,trigger:trigger,seekable:ranges});
+      if(Math.abs(actual-resumeTarget)<=1.5||seeking){
+        resumeApplied=true;
+        self.emit('resume-applied',{target:resumeTarget,actual:actual,seeking:seeking,trigger:trigger});
+        return true;
+      }
+    }catch(error){
+      self.emit('resume-seek-error',{target:resumeTarget,trigger:trigger,message:error.message||String(error)});
+    }
+    if(force){
+      self.emit('resume-failed',{target:resumeTarget,actual:Number(self.video.currentTime)||0,trigger:trigger,seekable:ranges});
+      resumeApplied=true;
+      return true;
+    }
+    return false;
+  }
+  function resumeProgress(event){
+    if(seq!==self.sequence||resumeApplied)return;
+    if(attemptResume(event.type,false))startPlayback();
+  }
+  function ready(){
+    if(seq!==self.sequence||playbackStarted)return;
+    if(resume<=0){startPlayback();return;}
+    if(attemptResume('ready',false)){startPlayback();return;}
+    ['loadeddata','canplay','progress','durationchange','seeked','timeupdate'].forEach(function(type){
+      var handler=resumeProgress;
+      self.video.addEventListener(type,handler);
+      self.resumeMediaHandlers.push({video:self.video,type:type,handler:handler});
+    });
+    self.resumeTimer=setTimeout(function(){
+      if(seq!==self.sequence||playbackStarted)return;
+      if(attemptResume('timeout',true))startPlayback();
+    },6000);
   }
   // Prefer hls.js where available. Some Android browsers report native HLS capability
   // but cannot actually decode a proxied M3U8, resulting in MEDIA_ERR_SRC_NOT_SUPPORTED (4).
