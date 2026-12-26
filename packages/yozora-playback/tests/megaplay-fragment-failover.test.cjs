@@ -20,7 +20,7 @@ function createHarness(){
   const context={window:{Hls:FakeHls},URL,setTimeout:function(){return 1;},clearTimeout:function(id){clearedTimers.push(id);},fetch:function(){}};
   vm.runInNewContext(engine,context);
   const events=[];
-  const video={readyState:0,networkState:0,pause:function(){},removeAttribute:function(){},load:function(){},canPlayType:function(){return '';}};
+  const video={readyState:0,networkState:0,pause:function(){},removeAttribute:function(){},load:function(){},addEventListener:function(){},removeEventListener:function(){},canPlayType:function(){return '';}};
   const player=new context.window.YozoraHLSPlayer({video,onEvent:function(type,detail){events.push({type,detail});}});
   player.loadCandidates([{url:'https://mega.example/master.m3u8',provider:'MegaPlay'},{url:'https://backup.example/master.m3u8',provider:'Backup'}]);
   return {player,events,clearedTimers,get hls(){return activeHls;},get hlsConfig(){return hlsConfig;}};
