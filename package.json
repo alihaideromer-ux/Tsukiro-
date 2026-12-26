@@ -1,0 +1,11 @@
+{
+  "name": "tsukiro-unified",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test:engine": "npm --prefix packages/yozora-playback test",
+    "test:proxy": "npm --prefix workers/yozora-proxy test",
+    "test:proxy:integration": "npm --prefix workers/yozora-proxy run test:integration",
+    "test": "npm run test:engine && npm run test:proxy"
+  }
+}

@@ -1,0 +1,28 @@
+name: Unified system tests
+on:
+  pull_request:
+  push:
+    branches: [unified-system-v1]
+jobs:
+  playback-engine:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [13.14.0, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node tests/sdk.test.js && node tests/megaplay-fragment-failover.test.cjs && node tests/embed-adapter.test.js
+        working-directory: packages/yozora-playback
+  proxy-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+        working-directory: workers/yozora-proxy
