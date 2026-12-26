@@ -28,11 +28,12 @@ async function testFullProviderFallbackOrder() {
   stream.selected = { title: 'Known Test Title' };
   stream.resolveMegaPlay = async () => { attempts.push('MegaPlay'); throw new Error('unavailable'); };
   stream.resolveXanime = async () => { attempts.push('Xanime'); throw new Error('unavailable'); };
+  stream.resolveAniZone = async () => { attempts.push('AniZone'); throw new Error('unavailable'); };
   stream.resolveAnimeParadise = async () => { attempts.push('AnimeParadise'); return { provider: 'AnimeParadise', sources: [{ url: 'https://media.example/fallback.m3u8' }] }; };
 
   const result = await stream.resolve();
   assert.strictEqual(result.provider, 'AnimeParadise');
-  assert.deepStrictEqual(attempts, ['MegaPlay', 'Xanime', 'AnimeParadise']);
+  assert.deepStrictEqual(attempts, ['MegaPlay', 'Xanime', 'AniZone', 'AnimeParadise']);
 }
 
 (async () => {
