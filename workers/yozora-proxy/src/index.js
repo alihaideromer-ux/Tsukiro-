@@ -199,9 +199,29 @@ async function handle(request, env) {
       const r = new URL(referer);
       if (r.protocol !== "https:" && r.protocol !== "http:") throw new Error("Invalid Referer URL");
     }
+    const requestId = crypto.randomUUID();
+    const proxyRequestStartedAt = Date.now();
     const upstreamRequestStartedAt = Date.now();
     const upstream = await fetchUpstream(upstreamUrl, referer, request.headers.get("Range"), env);
     const upstreamTtfbMs = Date.now() - upstreamRequestStartedAt;
+    const upstreamFinalUrl = upstream.url || upstreamUrl;
+    const upstreamHost = new URL(upstreamFinalUrl).hostname;
+    const upstreamPath = new URL(upstreamFinalUrl).pathname.toLowerCase();
+    const upstreamContentType = upstream.headers.get("Content-Type") || "";
+    const requestKind = isPlaylist(upstreamFinalUrl, upstreamContentType) ? "playlist" :
+      (/\.(m4s|mp4|ts|m4v|aac|mp3|key)$/i.test(upstreamPath) ? "media" : "resource");
+    const upstreamLength = upstream.headers.get("Content-Length") || "";
+    const diagnostic = {
+      event: "yozora-hls-upstream",
+      requestId,
+      kind: requestKind,
+      host: upstreamHost,
+      path: upstreamPath.slice(-180),
+      status: upstream.status,
+      ttfbMs: upstreamTtfbMs,
+      contentLength: upstreamLength || null
+    };
+    console.log(JSON.stringify(diagnostic));
     if (upstream.status >= 400 && upstream.status !== 416) {
       const upstreamUrlFinal = upstream.url || upstreamUrl;
       const upstreamHost = new URL(upstreamUrlFinal).hostname;
@@ -225,18 +245,22 @@ async function handle(request, env) {
     headers.set("Server-Timing", "upstream;dur=" + upstreamTtfbMs);
     headers.set("X-Yozora-Upstream-TTFB-Ms", String(upstreamTtfbMs));
     headers.set("X-Yozora-Upstream-Status", String(upstream.status));
-    const upstreamContentType = upstream.headers.get("Content-Type") || "application/octet-stream";
+    headers.set("X-Yozora-Request-ID", requestId);
+    const responseContentType = upstreamContentType || "application/octet-stream";
     const requestedPath = new URL(upstreamUrl).pathname.toLowerCase();
     // Some subtitle CDNs serve valid WebVTT files as application/octet-stream.
     // Browsers require the text/vtt MIME type for native <track> loading.
     const isWebVtt = requestedPath.endsWith(".vtt");
-    const contentType = isWebVtt ? "text/vtt; charset=utf-8" : upstreamContentType;
-    if (isPlaylist(upstream.url || upstreamUrl, upstreamContentType)) {
+    const contentType = isWebVtt ? "text/vtt; charset=utf-8" : responseContentType;
+    if (isPlaylist(upstreamFinalUrl, upstreamContentType)) {
       const body = await upstream.arrayBuffer();
       if (body.byteLength > MAX_PLAYLIST_BYTES) return Response.json({ error: "Playlist exceeds size limit" }, { status: 502, headers });
       const text = new TextDecoder("utf-8").decode(body).replace(/^\uFEFF/, "");
-      const rewritten = rewritePlaylist(text, upstream.url || upstreamUrl, url.origin, referer);
+      const rewritten = rewritePlaylist(text, upstreamFinalUrl, url.origin, referer);
+      const proxyWorkMs = Date.now() - proxyRequestStartedAt - upstreamTtfbMs;
       headers.set("Content-Type", "application/vnd.apple.mpegurl; charset=utf-8");
+      headers.set("Server-Timing", "upstream;dur=" + upstreamTtfbMs + ", proxy;dur=" + Math.max(0, proxyWorkMs));
+      console.log(JSON.stringify({ ...diagnostic, bodyBytes: body.byteLength, rewriteMs: proxyWorkMs }));
       return new Response(rewritten, { status: upstream.status, headers });
     }
     for (const key of ["Content-Length", "Content-Range", "Accept-Ranges"]) {
