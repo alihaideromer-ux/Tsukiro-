@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Yozora · Embed Source Adapter Lab</title>
-<link rel="stylesheet" href="../src/yozora-playback.css">
+<link rel="stylesheet" href="../../packages/yozora-playback/src/yozora-playback.css">
 <style>
 :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0c0d10;color:#e9e9ec}
 *{box-sizing:border-box}body{margin:0;padding:24px;max-width:1050px;margin-inline:auto}
@@ -31,9 +31,9 @@ button{background:#e8e8eb;color:#111;border:1px solid #e8e8eb;border-radius:8px;
 </section>
 <script src="https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
-<script src="../src/core/hls-engine.js"></script>
-<script src="../src/yozora-playback.js"></script>
-<script src="../src/core/embed-adapter.js"></script>
+<script src="../../packages/yozora-playback/src/core/hls-engine.js"></script>
+<script src="../../packages/yozora-playback/src/yozora-playback.js"></script>
+<script src="../../packages/yozora-playback/src/core/embed-adapter.js"></script>
 <script>
 (function(){
 var $=function(id){return document.getElementById(id)},prepared=null,playback=null;
