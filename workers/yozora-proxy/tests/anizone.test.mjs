@@ -3,15 +3,15 @@ import assert from "node:assert/strict";
 import { resolveAniZone, searchAniZone } from "../src/anizone.mjs";
 
 function encoded(value) {
-  return JSON.stringify(JSON.stringify(value)).slice(1, -1);
+  return JSON.stringify(value);
 }
 function htmlPage(items) {
-  return '<meta name="csrf-token" content="csrf-test">' +
-    '<div wire:snapshot="pages.anime-detail"></div>' +
-    '<script>items: JSON.parse(\'' + encoded(items) + '\'); nextCursor: \\'cursor-1\\'; hasMore: false;</script>';
+  return \`<meta name="csrf-token" content="csrf-test">
+    <div wire:snapshot="pages.anime-detail"></div>
+    <script>items: JSON.parse('\${encoded(items)}'); nextCursor: 'cursor-1'; hasMore: false;</script>\`;
 }
 function playerPage(player) {
-  return '<script>vidstackPlayer(JSON.parse(\'' + encoded(player) + '\'));</script>';
+  return \`<script>vidstackPlayer(JSON.parse('\${encoded(player)}'));</script>\`;
 }
 function withFetch(mock, run) {
   const original = globalThis.fetch;
@@ -34,7 +34,7 @@ test("AniZone resolves a selected provider series to HLS and external subtitles"
     throw new Error("Unexpected AniZone request " + url.href);
   }, async () => {
     const result = await resolveAniZone({
-      anilistId: 154587, title: "Frieren: Beyond Journey's End",
+      anilistId: 154587, title: "Frieren Beyond Journey End",
       providerId: "frieren", ep: 1, type: "sub"
     });
     assert.equal(result.provider, "AniZone");
@@ -68,11 +68,11 @@ test("AniZone title search returns provider-specific slug identities", async () 
     assert.equal(url.pathname, "/anime");
     assert.equal(url.searchParams.get("search"), "Frieren");
     return new Response(
-      '<script>items: JSON.parse(\\'' + encoded([{
+      \`<script>items: JSON.parse('\${encoded([{
         slug: "frieren", main_title: "Frieren",
-        title_list: { "1": "Frieren: Beyond Journey's End" },
+        title_list: { "1": "Frieren Beyond Journey End" },
         episode_count: 28
-      }]) + '\\');</script>',
+      }])}');</script>\`,
       { status: 200 }
     );
   }, async () => {
