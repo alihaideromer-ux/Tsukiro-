@@ -124,7 +124,7 @@ YozoraHLSPlayer.prototype.tryNextCandidate=function(reason){if(this.candidateInd
 YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   options=options||{};
   if(!keepCandidates){this.candidates=source?[source]:[];this.candidateIndex=0;}
-  var self=this,seq=++this.sequence;
+  var self=this,seq=++this.sequence,loadStartedAt=Date.now();
   var raw=typeof source==='string'?source:source.url;
   if(!raw||!/^https?:\/\//i.test(raw)){this.state('Invalid HTTP(S) stream URL','bad');return;}
   this.destroy();this.source=source;this.url=raw;this.prepareExternalTracks(source,seq);
@@ -156,8 +156,12 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
     var hls=new Hls(hlsConfig);
     this.emit('hls-config',{profile:source&&source.playbackProfile||'default',config:hlsConfig});
     this.instance=hls;
-    hls.on(Hls.Events.MEDIA_ATTACHED,function(){self.emit('media-attached',{});});
-    hls.on(Hls.Events.MANIFEST_LOADING,function(event,data){self.emit('manifest-loading',{url:data.url});});
+    hls.on(Hls.Events.MEDIA_ATTACHED,function(){self.emit('media-attached',{elapsedMs:Date.now()-loadStartedAt});});
+    hls.on(Hls.Events.MANIFEST_LOADING,function(event,data){self.emit('manifest-loading',{url:data.url,elapsedMs:Date.now()-loadStartedAt});});
+    if(Hls.Events.MANIFEST_LOADED)hls.on(Hls.Events.MANIFEST_LOADED,function(event,data){self.emit('manifest-loaded',{elapsedMs:Date.now()-loadStartedAt,levels:(data.levels||[]).length});});
+    if(Hls.Events.LEVEL_LOADED)hls.on(Hls.Events.LEVEL_LOADED,function(event,data){self.emit('level-loaded',{elapsedMs:Date.now()-loadStartedAt,details:data.details||null});});
+    if(Hls.Events.FRAG_LOADING)hls.on(Hls.Events.FRAG_LOADING,function(event,data){var frag=data.frag||{};self.emit('fragment-loading',{elapsedMs:Date.now()-loadStartedAt,sn:frag.sn==null?null:frag.sn,type:frag.type||null});});
+    if(Hls.Events.FRAG_LOADED)hls.on(Hls.Events.FRAG_LOADED,function(event,data){var frag=data.frag||{};self.emit('fragment-loaded',{elapsedMs:Date.now()-loadStartedAt,sn:frag.sn==null?null:frag.sn,type:frag.type||null,stats:data.stats?{loaded:data.stats.loaded,total:data.stats.total,tload:data.stats.tload,tfirst:data.stats.tfirst,tbuffered:data.stats.tbuffered}:null});});
     function publishTracks(reason){
       if(seq!==self.sequence)return;
       var audio=(hls.audioTracks||[]).map(function(t,i){return {index:i,name:t.name||t.lang||('Audio '+(i+1)),lang:t.lang||''};});
@@ -179,6 +183,7 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
     }
     hls.on(Hls.Events.MANIFEST_PARSED,function(event,data){
       if(seq!==self.sequence)return;
+      self.emit('manifest-parsed-timing',{elapsedMs:Date.now()-loadStartedAt,levels:(data.levels||[]).length});
       self.onLevels((data.levels||[]).map(function(level,index){return {index:index,height:level.height||0,bitrate:level.bitrate||0};}));
       self.emit('manifest-parsed',{levels:(data.levels||[]).length});
       publishTracks('manifest-parsed');
@@ -273,6 +278,7 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
   if(this.video.canPlayType('application/vnd.apple.mpegurl')){
     this.onTracks({audio:[],subtitles:this.externalTrackEntries.map(function(t){return {key:t.key,index:t.index,name:t.name,lang:t.lang,external:true};})});
     this.video.src=url;
+    this.emit('native-source-assigned',{elapsedMs:Date.now()-loadStartedAt,url:url});
     // Native HLS hides fragment requests from JavaScript; report media lifecycle and buffer progress.
     ['loadedmetadata','loadeddata','canplay','playing','waiting','stalled','suspend','progress','timeupdate','error','emptied'].forEach(function(type){
       var handler=function(){
@@ -299,7 +305,7 @@ YozoraHLSPlayer.prototype.load=function(source,options,keepCandidates){
         }
         if((type==='timeupdate'||type==='progress')&&now-self.nativeLastDiagnosticAt<4000)return;
         if(type==='timeupdate'||type==='progress')self.nativeLastDiagnosticAt=now;
-        self.emit('native-media',self.nativeSnapshot(type));
+        var snapshot=self.nativeSnapshot(type);snapshot.elapsedMs=Date.now()-loadStartedAt;self.emit('native-media',snapshot);
       };
       self.video.addEventListener(type,handler);
       self.nativeMediaHandlers.push({video:self.video,type:type,handler:handler});
