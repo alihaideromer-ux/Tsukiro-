@@ -6,12 +6,12 @@ function encoded(value) {
   return JSON.stringify(value);
 }
 function htmlPage(items) {
-  return \`<meta name="csrf-token" content="csrf-test">
-    <div wire:snapshot="pages.anime-detail"></div>
-    <script>items: JSON.parse('\${encoded(items)}'); nextCursor: 'cursor-1'; hasMore: false;</script>\`;
+  return '<meta name="csrf-token" content="csrf-test">' +
+    '<div wire:snapshot="pages.anime-detail"></div>' +
+    "<script>items: JSON.parse('" + encoded(items) + "'); nextCursor: 'cursor-1'; hasMore: false;</script>";
 }
 function playerPage(player) {
-  return \`<script>vidstackPlayer(JSON.parse('\${encoded(player)}'));</script>\`;
+  return "<script>vidstackPlayer(JSON.parse('" + encoded(player) + "'));</script>";
 }
 function withFetch(mock, run) {
   const original = globalThis.fetch;
@@ -67,14 +67,12 @@ test("AniZone title search returns provider-specific slug identities", async () 
     const url = new URL(input);
     assert.equal(url.pathname, "/anime");
     assert.equal(url.searchParams.get("search"), "Frieren");
-    return new Response(
-      \`<script>items: JSON.parse('\${encoded([{
-        slug: "frieren", main_title: "Frieren",
-        title_list: { "1": "Frieren Beyond Journey End" },
-        episode_count: 28
-      }])}');</script>\`,
-      { status: 200 }
-    );
+    const items = [{
+      slug: "frieren", main_title: "Frieren",
+      title_list: { "1": "Frieren Beyond Journey End" },
+      episode_count: 28
+    }];
+    return new Response("<script>items: JSON.parse('" + encoded(items) + "');</script>", { status: 200 });
   }, async () => {
     const result = await searchAniZone("Frieren");
     assert.equal(result.results.length, 1);
