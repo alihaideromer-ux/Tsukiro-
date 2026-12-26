@@ -103,8 +103,12 @@ window.addEventListener('unhandledrejection',function(event){
   if(logNode)logNode.textContent=message+'\\n'+logNode.textContent;
 });
 async function loadDependency(src,label){return new Promise(function(resolve,reject){var script=document.createElement('script'),done=false,timer=setTimeout(function(){if(done)return;done=true;script.remove();reject(new Error(label+' timed out after 10 seconds'));},10000);script.src=src;script.async=true;script.onload=function(){if(done)return;done=true;clearTimeout(timer);resolve(true);};script.onerror=function(){if(done)return;done=true;clearTimeout(timer);reject(new Error(label+' failed to load'));};document.head.appendChild(script);});}
-try{await loadDependency('https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js','ArtPlayer');}catch(error){status('ArtPlayer failed to load · '+error.message,'bad');log(error.message);return;}
-try{await loadDependency('https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js','hls.js');log('hls.js loaded.');}catch(error){log('hls.js unavailable · native HLS fallback will be used · '+error.message);}
+var dependencyResults=await Promise.all([
+  loadDependency('https://cdn.jsdelivr.net/npm/artplayer@5.3.0/dist/artplayer.js','ArtPlayer').then(function(){return true;}).catch(function(error){return error;}),
+  loadDependency('https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js','hls.js').then(function(){return true;}).catch(function(error){return error;})
+]);
+if(dependencyResults[0]!==true){var artError=dependencyResults[0];status('ArtPlayer failed to load · '+artError.message,'bad');log(artError.message);return;}
+if(dependencyResults[1]===true){log('hls.js loaded.');}else{log('hls.js unavailable · native HLS fallback will be used · '+dependencyResults[1].message);}
 // Unified local Yozora runtime · engine source lives in this repository.
 var sdkBase='';
 try{await loadDependency('packages/yozora-playback/src/core/hls-engine.js','Yozora HLS core');await loadDependency('packages/yozora-playback/src/yozora-playback.js','Yozora Playback SDK');await loadDependency('packages/yozora-playback/src/yozora-stream.js','Yozora Stream Orchestrator');}catch(error){status('Unified playback package failed to load · '+error.message,'bad');log(error.message);return;}
