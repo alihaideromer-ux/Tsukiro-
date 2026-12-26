@@ -14,4 +14,4 @@
 - [x] Production app and Worker remain unchanged until a separately approved release.
 
 
-Continue Watching resume was manually confirmed working on the unified preview. The broader sub/dub, quality, audio-track, subtitle, and persistence checks remain open.
+Continue Watching runtime verification is deferred to the post-consolidation bug backlog. The remaining sub/dub, quality, audio-track, subtitle, and persistence checks are release gates.
