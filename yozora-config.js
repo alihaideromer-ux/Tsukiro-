@@ -5,13 +5,13 @@
 (function (window) {
   'use strict';
 
-  window.TSUKIRO_YOZORA_CONFIG = Object.freeze({
+  var isVercelPreview = /\\.vercel\\.app$/i.test(window.location.hostname) || /-git-yozora-integration-boundary-v1/i.test(window.location.hostname);\n  var legacyWorker = 'https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev';\n  var stagingWorker = 'https://yozora-hls-proxy-staging.alihaideromer.workers.dev';\n\n  window.TSUKIRO_YOZORA_CONFIG = Object.freeze({
     sdk: {
       repository: 'alihaideromer-ux/Yozora-Playback-Engine',
       commit: 'b207789ad10e9a27084b38113263a20e1321860a'
     },
     worker: {
-      baseUrl: 'https://multi-provider-title-discovery-v1-yozora-hls-proxy.alihaideromer.workers.dev',
+      baseUrl: isVercelPreview ? stagingWorker : legacyWorker,\n      environment: isVercelPreview ? 'staging' : 'legacy-production',
       proxyPath: '/proxy/stream'
     }
   });
