@@ -1,0 +1,28 @@
+name: AniPM and AnimeOnsen Origin Probe
+on:
+  push:
+    branches: [anineko-provider-v1-main]
+    paths:
+      - ".github/workflows/anipm-animeonsen-probe.yml"
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe Ani.pm and AnimeOnsen APIs
+        continue-on-error: true
+        run: |
+          node <<'NODE'
+          const H={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36","Accept":"application/json, text/plain, */*"};
+          async function probe(url,init={}){
+            try{const r=await fetch(url,{headers:{...H,...(init.headers||{})},...init});const t=await r.text();console.log(url,"HTTP",r.status,"bytes",t.length,"body",t.slice(0,500).replace(/\\s+/g," "));return {r,t};}
+            catch(e){console.log(url,"ERROR",e.message);return {};}
+          }
+          (async()=>{
+            await probe("https://anipm.pk/api/anime/search?q=Frieren",{headers:{Referer:"https://anipm.pk/",Origin:"https://anipm.pk"}});
+            await probe("https://anipm.pk/api/anime/beta-server/154587",{headers:{Referer:"https://anipm.pk/",Origin:"https://anipm.pk"}});
+            await probe("https://www.animeonsen.xyz/");
+          })();
+          NODE
