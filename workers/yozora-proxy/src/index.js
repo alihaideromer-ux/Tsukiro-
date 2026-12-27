@@ -223,7 +223,8 @@ async function handle(request, env) {
       });
       return Response.json(result, { headers:cors });
     } catch (error) {
-      return Response.json({ provider:"AnimeDunya", error:error?.message || "AnimeDunya lookup failed", status:error?.status || 502 }, { status:502, headers:cors });
+      const status = error?.status || 502;
+      return Response.json({ provider:"AnimeDunya", error:error?.message || "AnimeDunya lookup failed", status }, { status, headers:cors });
     }
   }
   if (url.pathname === "/provider/megaplay" && request.method === "GET") {
