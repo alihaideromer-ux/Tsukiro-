@@ -323,7 +323,7 @@ async function runOrchestratorTests(){
   assert.strictEqual(discovered.results[0].provider,'AnimeParadise');
   fallback.select(discovered.results[0]);
   var apResolved=await fallback.resolve();
-  assert.strictEqual(apResolved.provider,'AnimeParadise','AnimeParadise should remain behind AnimeGG and AniZone');
+  assert.strictEqual(apResolved.provider,'AnimeParadise','AnimeParadise should remain behind AniNeko and AniZone');
   assert.ok(fallbackCalls.some(function(url){return url.indexOf('/provider/animeparadise-search?')!==-1;}));
   assert.strictEqual(fallbackPublished[0][0].provider,'AnimeParadise');
 
@@ -477,7 +477,7 @@ async function runProgressiveDiscoveryTests(){
   assert.strictEqual(early.results[0].title,'Fast Path Anime');
   assert.strictEqual(pending.length,5,'remaining discovery sources should continue in the background');
   pending.forEach(function(task,index){
-    var name=index===0?'AnimeGG':(index===1?'AniZone':(index===2?'AnimeParadise':(index===3?'Kitsu':'AniList')));
+    var name=index===0?'AniNeko':(index===1?'AniZone':(index===2?'AnimeParadise':(index===3?'Kitsu':'AniList')));
     task.resolve({ok:true,status:200,text:async function(){return JSON.stringify({results:[{
       id:99001,malId:99002,title:'Fast Path Anime',aliases:['Fast Path Anime','Fast Path Alias'],provider:name
     }]});}});
@@ -540,7 +540,7 @@ async function runFastAutoSelectTests(){
   assert.strictEqual(kitsuResult.autoSelected,true,'an exact Kitsu identity with a canonical AniList ID should auto-select immediately');
   assert.strictEqual(kitsuResult.selected.id,186742,'the Kitsu match must preserve its canonical AniList ID');
   assert.strictEqual(kitsuResult.partial,true,'Kitsu fast selection must not wait for other identity sources');
-  assert.strictEqual(kitsuPending.length,4,'AnimeGG, AniZone, AnimeParadise and AniList may still be pending when Kitsu fast-selects');
+  assert.strictEqual(kitsuPending.length,4,'AniNeko, AniZone, AnimeParadise and AniList may still be pending when Kitsu fast-selects');
   assert.strictEqual(kitsuResult.selected.provider,'Kitsu','the selected identity should retain its Kitsu provenance');
 }
 
