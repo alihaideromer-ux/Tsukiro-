@@ -35,7 +35,8 @@ async function fetchHtml(url, referer, signal) {
       "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       "Accept-Language": "en-US,en;q=0.9",
       "Referer": referer || BASE + "/"
-    }
+    },
+    signal
   });
   const body = await response.text();
   if (!response.ok) throw new Error("AnimeGG HTTP " + response.status + " at " + parsed.pathname);
@@ -58,7 +59,11 @@ function parseSearch(html) {
 export async function searchAnimeGG(query, signal) {
   const value = String(query || "").trim().slice(0, 120);
   if (value.length < 2) return { provider: "AnimeGG", results: [] };
-  const ownController = signal ? null : new AbortController();\n  const timer = ownController ? setTimeout(() => ownController.abort(), 8500) : null;\n  let html;\n  try { html = await fetchHtml("/search/?q=" + encodeURIComponent(value), undefined, signal || ownController.signal); }\n  finally { if (timer) clearTimeout(timer); }
+  const ownController = signal ? null : new AbortController();
+  const timer = ownController ? setTimeout(() => ownController.abort(), 8500) : null;
+  let html;
+  try { html = await fetchHtml("/search/?q=" + encodeURIComponent(value), undefined, signal || ownController.signal); }
+  finally { if (timer) clearTimeout(timer); }
   const results = parseSearch(html).map(item => ({
     id: 0, malId: null, title: item.title, path: item.slug,
     provider: "AnimeGG", providerId: item.slug, score: titleScore(value, item.title, item.slug)
@@ -168,7 +173,10 @@ async function scrapeEpisode(ep, audio) {
   }
   return sources;
 }
-export async function resolveAnimeGG({ title, providerId, ep, type = "sub" }) {\n  const controller = new AbortController();\n  const timer = setTimeout(() => controller.abort(), 10500);\n  try {
+export async function resolveAnimeGG({ title, providerId, ep, type = "sub" }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10500);
+  try {
   const query = String(title || "").trim().slice(0, 160), episode = Number(ep);
   const audio = type === "dub" ? "dub" : "sub";
   if (!query || !Number.isSafeInteger(episode) || episode < 1) throw new Error("An anime title and valid episode number are required");
