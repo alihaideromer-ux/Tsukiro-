@@ -59,13 +59,14 @@ function parseSearch(html) {
   const results = [];
   for (const cardMatch of String(html || "").matchAll(/<article\b[^>]*class=["'][^"']*\bnv-anime-card\b[^"']*["'][^>]*>([\s\S]*?)<\/article>/gi)) {
     const card = cardMatch[1];
-    const anchor = card.match(/<a\b[^>]*class=["'][^"']*\bnv-anime-title[^"']*["'][^>]*>/i) ||
+    const heading = card.match(/<h3\b[^>]*class=["'][^"']*\bnv-anime-title\b[^"']*["'][^>]*>([\s\S]*?)<\/h3>/i);
+    const anchor = (heading && heading[1].match(/<a\b[^>]*>/i)) ||
       card.match(/<a\b[^>]*class=["'][^"']*\bnv-anime-thumb[^"']*["'][^>]*>/i);
     if (!anchor) continue;
     const href = attr(anchor[0], "href");
     const parsed = (() => { try { return new URL(href, BASE); } catch (_) { return null; } })();
     if (!parsed || parsed.origin !== BASE || !/^\/watch\/[a-z0-9._~-]+\/?$/i.test(parsed.pathname)) continue;
-    const title = attr(anchor[0], "title") || stripTags(card.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i)?.[1] || "");
+    const title = attr(anchor[0], "title") || stripTags(heading && heading[1] || "");
     if (!title) continue;
     results.push({ title, path: parsed.pathname.replace(/\/$/, "") });
   }
@@ -175,6 +176,7 @@ export async function resolveAniNeko({ title, providerId, ep, type = "sub" }) {
   const episode = Number(ep);
   const audio = type === "dub" ? "dub" : "sub";
   if (!query || !Number.isFinite(episode) || episode <= 0) throw new Error("An anime title and valid episode number are required");
+  if (audio === "dub") return { provider: "AniNeko", found: true, available: false, reason: "dub_not_supported" };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort("AniNeko resolution timed out"), 14500);
   try {
