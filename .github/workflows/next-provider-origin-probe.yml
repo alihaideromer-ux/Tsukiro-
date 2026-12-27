@@ -1,0 +1,28 @@
+name: Next Provider Origin Probe
+on:
+  push:
+    branches: [anineko-provider-v1-main]
+    paths:
+      - ".github/workflows/next-provider-origin-probe.yml"
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe ReAnime and Pahenime APIs
+        continue-on-error: true
+        run: |
+          echo "=== ReAnime search ==="
+          code=$(curl -sS -L --max-time 7 -o /tmp/reanime.json -w "%{http_code}" -H "Accept: application/json" -H "User-Agent: Mozilla/5.0" "https://reanime.to/api/v1/search?q=Frieren&limit=5" || true)
+          echo "ReAnime HTTP $code"
+          if [ -s /tmp/reanime.json ]; then node -e 'const x=JSON.parse(require("fs").readFileSync("/tmp/reanime.json","utf8")); console.log("keys:",Object.keys(x),"results:",Array.isArray(x.results)?x.results.length:undefined,"first:",JSON.stringify(x.results?.[0]).slice(0,900));' || head -c 500 /tmp/reanime.json; fi
+          echo "=== Pahenime search ==="
+          code=$(curl -sS -L --max-time 7 -o /tmp/pahenime.json -w "%{http_code}" -X POST "https://pahenime.com/api/catalog/find" -H "Accept: application/json" -H "Content-Type: application/json" -H "Origin: https://pahenime.com" -H "Referer: https://pahenime.com/search?q=Frieren" -H "User-Agent: Mozilla/5.0" --data '{"q":"Frieren","page":1}' || true)
+          echo "Pahenime HTTP $code"
+          if [ -s /tmp/pahenime.json ]; then node -e 'const x=JSON.parse(require("fs").readFileSync("/tmp/pahenime.json","utf8")); console.log("keys:",Object.keys(x),"results:",Array.isArray(x.data)?x.data.length:undefined,"first:",JSON.stringify(x.data?.[0]).slice(0,900));' || head -c 500 /tmp/pahenime.json; fi
+          echo "=== AnimeSalt search ==="
+          code=$(curl -sS -L --max-time 7 -o /tmp/animesalt.html -w "%{http_code}" -H "User-Agent: Mozilla/5.0" "https://animesalt.cx/?s=Frieren" || true)
+          echo "AnimeSalt HTTP $code"
+          if [ -s /tmp/animesalt.html ]; then grep -oE 'href="[^"]*/series/[^"]+"' /tmp/animesalt.html | head -3 || head -c 250 /tmp/animesalt.html; fi
