@@ -11,6 +11,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Probe ReAnime FlixCloud embed
+        continue-on-error: true
+        run: |
+          code=$(curl -sS -L --max-time 7 -o /tmp/flix.json -w "%{http_code}" -H "Accept: application/json" -H "User-Agent: Mozilla/5.0" "https://reanime.to/api/flix/154587/1" || true)
+          echo "ReAnime Flix endpoint HTTP $code"
+          embed=$(node -e 'const x=JSON.parse(require("fs").readFileSync("/tmp/flix.json","utf8")); const s=(x.servers||[]).find(v=>v.dataType==="sub" && v.dataLink); if(s){console.log(s.dataLink); console.error("server:",s.serverName,"type:",s.dataType)}')
+          if [ -n "$embed" ]; then
+            echo "Embed host: $(node -e 'console.log(new URL(process.argv[1]).hostname)' "$embed")"
+            code=$(curl -sS -L --max-time 8 -o /tmp/flix-embed.html -w "%{http_code}" -H "User-Agent: Mozilla/5.0" -H "Referer: https://reanime.to/" "$embed" || true)
+            echo "FlixCloud embed HTTP $code"
+            if [ -s /tmp/flix-embed.html ]; then
+              grep -oiE 'https?[^" ]+\.m3u8[^" ]*|https?[^" ]+\.mp4[^" ]*' /tmp/flix-embed.html | head -3 || true
+              echo "HTML title: $(grep -oim1 '<title>[^<]*' /tmp/flix-embed.html | sed 's/<title>//')"
+              echo "HTML bytes: $(wc -c < /tmp/flix-embed.html)"
+            fi
+          fi
       - name: Probe ReAnime episode and watch endpoints
         continue-on-error: true
         run: |
