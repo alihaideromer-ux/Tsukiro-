@@ -134,8 +134,8 @@ function parseVideoSources(html) {
     backup: decodeBackup(item.bk || "")
   })).filter(item => item.file || item.backup);
 }
-async function scrapeEpisode(ep, audio) {
-  const watchHtml = await fetchHtml(ep.href, BASE + "/");
+async function scrapeEpisode(ep, audio, signal) {
+  const watchHtml = await fetchHtml(ep.href, BASE + "/", signal);
   const tabs = parseTabs(watchHtml, audio);
   if (!tabs.length) throw new Error("AnimeGG has no " + audio.toUpperCase() + " server for episode " + ep.number);
   const sources = [], seen = new Set();
@@ -151,7 +151,7 @@ async function scrapeEpisode(ep, audio) {
           try { parsed = new URL(raw, BASE); } catch (_) { return; }
           if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return;
           const key = parsed.toString();
-          const type = /\\.m3u8(?:$|\\?)/i.test(key) ? "hls" : (/\\.mp4(?:$|\\?)/i.test(key) ? "mp4" : "unknown");
+          const type = /\.m3u8(?:$|\?)/i.test(key) ? "hls" : (/\.mp4(?:$|\?)/i.test(key) ? "mp4" : "unknown");
           if (type !== "unknown") found.push({
             url: key, referer: BASE + "/", quality: candidate.quality,
             server: tab.server, audio, type
