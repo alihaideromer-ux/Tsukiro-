@@ -1,0 +1,25 @@
+name: Secondary Provider Origin Probe
+on:
+  push:
+    branches: [anineko-provider-v1-main]
+    paths:
+      - ".github/workflows/secondary-provider-origin-probe.yml"
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe AniHQ and AnimeHeaven
+        continue-on-error: true
+        run: |
+          for url in "https://anihq.cc/" "https://anihq.cc/wp-json/wp/v2/anime?slug=frieren" "https://animeheaven.me/" "https://animeheaven.me/fastsearch.php?xhr=1&s=Frieren"; do
+            echo "Probe $url"
+            code=$(curl -sS -L --max-time 6 -o /tmp/provider-probe.out -w "%{http_code}" -H "User-Agent: Mozilla/5.0" -H "Accept: application/json,text/html,*/*" "$url" || true)
+            echo "HTTP $code · bytes $(wc -c < /tmp/provider-probe.out 2>/dev/null || echo 0)"
+            if [ -s /tmp/provider-probe.out ]; then
+              head -c 240 /tmp/provider-probe.out | tr '\n' ' '
+              echo
+            fi
+          done
