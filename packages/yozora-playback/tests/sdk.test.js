@@ -563,6 +563,18 @@ async function runProviderIdentityFastPathTests(){
   assert.strictEqual(xUrl.pathname,'/provider/xanime');
   assert.strictEqual(xUrl.searchParams.get('seriesPath'),'/title/example-series','the known Xanime series path must be reused');
 
+  var aninekoCalls=[],anineko=new Stream({workerBase:'https://worker.test',fetch:async function(url){
+    aninekoCalls.push(url);
+    return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/anineko.m3u8'}]});}};
+  }});
+  anineko.select({id:123,title:'Example Series',provider:'AniNeko',providerId:'/watch/frieren',providerIds:{anineko:'/watch/frieren'}});
+  anineko.providerCursor=1;
+  var anResult=await anineko.resolveAlternate();
+  assert.strictEqual(anResult.provider,'AniNeko','AniNeko should resolve through its selected provider identity');
+  var anUrl=new URL(aninekoCalls[0]);
+  assert.strictEqual(anUrl.pathname,'/provider/anineko');
+  assert.strictEqual(anUrl.searchParams.get('providerId'),'/watch/frieren','the selected AniNeko watch path must be reused');
+
   var anizoneCalls=[],anizone=new Stream({workerBase:'https://worker.test',fetch:async function(url){
     anizoneCalls.push(url);
     return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/anizone.m3u8'}]});}};
