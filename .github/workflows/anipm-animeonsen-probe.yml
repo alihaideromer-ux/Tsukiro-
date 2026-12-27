@@ -11,6 +11,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Probe AnimeDunya episode and stream pages
+        continue-on-error: true
+        run: |
+          for url in "https://anime-dunya.com/en/anime/52991" "https://anime-dunya.com/en/play/52991/1"; do
+            echo "AnimeDunya $url"
+            code=$(curl -sS -L --max-time 8 -o /tmp/dunya.html -w "%{http_code}" -H "User-Agent: Mozilla/5.0" -H "Accept: text/html,application/xhtml+xml,*/*" "$url" || true)
+            echo "HTTP $code · bytes $(wc -c < /tmp/dunya.html 2>/dev/null || echo 0)"
+            if [ -s /tmp/dunya.html ]; then
+              node -e 'const s=require("fs").readFileSync("/tmp/dunya.html","utf8"); console.log("title:",(s.match(/<title[^>]*>([^<]*)/i)||[])[1]||"","episodes field:",/episodes/.test(s),"stream field:",/stream/.test(s),"m3u8 refs:",(s.match(/https?:[^" ]+m3u8[^" ]*/gi)||[]).length);'
+            fi
+          done
       - name: Probe Ani.pm and AnimeOnsen APIs
         continue-on-error: true
         run: |
