@@ -140,33 +140,36 @@ async function scrapeEpisode(ep, audio) {
   if (!tabs.length) throw new Error("AnimeGG has no " + audio.toUpperCase() + " server for episode " + ep.number);
   const sources = [], seen = new Set();
   const failures = [];
-  for (const tab of tabs) {
+  const outcomes = await Promise.all(tabs.map(async tab => {
     try {
       const embedHtml = await fetchHtml("/embed/" + encodeURIComponent(tab.embedId), BASE + "/", signal);
       const candidates = parseVideoSources(embedHtml);
-      let tabSources = 0;
+      const found = [];
       for (const candidate of candidates) {
         [candidate.file, candidate.backup].filter(Boolean).forEach(raw => {
           let parsed;
           try { parsed = new URL(raw, BASE); } catch (_) { return; }
           if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return;
           const key = parsed.toString();
-          if (seen.has(key)) return;
-          seen.add(key);
-          const type = /\.m3u8(?:$|\?)/i.test(key) ? "hls" : (/\.mp4(?:$|\?)/i.test(key) ? "mp4" : "unknown");
-          if (type !== "unknown") {
-            sources.push({
-              url: key, referer: BASE + "/", quality: candidate.quality,
-              server: tab.server, audio, type
-            });
-            tabSources++;
-          }
+          const type = /\\.m3u8(?:$|\\?)/i.test(key) ? "hls" : (/\\.mp4(?:$|\\?)/i.test(key) ? "mp4" : "unknown");
+          if (type !== "unknown") found.push({
+            url: key, referer: BASE + "/", quality: candidate.quality,
+            server: tab.server, audio, type
+          });
         });
       }
-      if (!tabSources) failures.push(tab.server + ": no supported media URL found");
+      return { server: tab.server, sources: found };
     } catch (error) {
-      failures.push(tab.server + ": " + error.message);
+      return { server: tab.server, sources: [], error: error.message };
     }
+  }));
+  for (const outcome of outcomes) {
+    for (const source of outcome.sources) {
+      if (seen.has(source.url)) continue;
+      seen.add(source.url);
+      sources.push(source);
+    }
+    if (!outcome.sources.length) failures.push(outcome.server + ": " + (outcome.error || "no supported media URL found"));
   }
   if (!sources.length && failures.length) {
     throw new Error("All AnimeGG embed servers failed · " + failures.join(" · "));
