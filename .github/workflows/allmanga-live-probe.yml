@@ -55,7 +55,7 @@ jobs:
             console.log("Search candidates",JSON.stringify(edges.slice(0,12).map(x=>({id:x._id,title:x.englishName||x.name,availableEpisodes:x.availableEpisodes}))));
             const show=edges.find(x=>{
               const t=(x.englishName||x.name||"").toLowerCase();
-              return t.includes("beyond journey")&&!/season\\s*\\d|mini|special/i.test(t);
+              return t.includes("beyond journey")&&!t.includes("season")&&!t.includes("mini")&&!t.includes("special");
             })||edges[0];
             if(!show) throw new Error("AllManga search returned no Frieren candidates");
             console.log("Selected",show.englishName||show.name,"id",show._id,"languages",JSON.stringify(show.availableEpisodes));
@@ -76,8 +76,13 @@ jobs:
               const parsed=await decrypt(srcJson.data.tobeparsed);
               console.log("Decrypted payload keys",Object.keys(parsed),"episode keys",parsed.episode&&Object.keys(parsed.episode),"data keys",parsed.data&&Object.keys(parsed.data));
               sources=parsed.episode?.sourceUrls||parsed.data?.episode?.sourceUrls||[];
-              console.log("Decrypted sourceUrls",JSON.stringify(sources).slice(0,1800));
-            } else console.log("No tobeparsed payload; response keys",Object.keys(srcJson.data||{}));
+            } else {
+              console.log("Persisted query fallback reason",JSON.stringify(srcJson).slice(0,700));
+              const fallbackQuery=`query($showId:String!,$translationType:VaildTranslationTypeEnumType!,$episodeString:String!){episode(showId:$showId translationType:$translationType episodeString:$episodeString){episodeString sourceUrls}}`;
+              const fallback=await post(fallbackQuery,vars);
+              sources=fallback.data?.episode?.sourceUrls||[];
+            }
+            console.log("Decrypted/fallback sourceUrls",JSON.stringify(sources).slice(0,1800));
             console.log("Decoded source count",sources.length);
             const candidates=[];
             for(const s of sources.slice(0,8)){
