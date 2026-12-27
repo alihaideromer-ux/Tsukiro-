@@ -34,3 +34,12 @@ test("rejects lookalike MegaPlay CDN hostnames", () => {
     assert.equal(isAllowedHost(host, env), false, host + " should be rejected");
   }
 });
+
+test("allows AnimeDunya media hosts and their subdomains only", () => {
+  for (const host of ["anime-dunya.com", "fs2c.anime-dunya.com", "cdn.anime-dunya.com"]) {
+    assert.equal(isAllowedHost(host, env), true, host + " should be allowed");
+  }
+  for (const host of ["anime-dunya.com.evil.test", "fake-anime-dunya.com"]) {
+    assert.equal(isAllowedHost(host, env), false, host + " should be rejected");
+  }
+});
