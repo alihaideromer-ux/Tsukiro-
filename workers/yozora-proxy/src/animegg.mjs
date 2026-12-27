@@ -197,4 +197,5 @@ export async function resolveAnimeGG({ title, providerId, ep, type = "sub" }) {
   const sources = await scrapeEpisode(selected, audio, controller.signal);
   if (!sources.length) throw new Error("AnimeGG returned no direct HLS or MP4 sources for episode " + episode);
   return { provider: "AnimeGG", found: true, available: true, title: selected.title || query, episode, type: audio, sources };
+  } finally { clearTimeout(timer); }
 }
