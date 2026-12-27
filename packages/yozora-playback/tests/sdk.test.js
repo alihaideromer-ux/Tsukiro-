@@ -566,7 +566,7 @@ async function runProviderIdentityFastPathTests(){
     return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/anizone.m3u8'}]});}};
   }});
   anizone.select({id:123,title:'Example Series',provider:'AniZone',providerId:'frieren',providerIds:{anizone:'frieren'}});
-  anizone.providerCursor=2;
+  anizone.providerCursor=3;
   var azResult=await anizone.resolveAlternate();
   assert.strictEqual(azResult.provider,'AniZone','AniZone should resolve through its selected provider identity');
   var azUrl=new URL(anizoneCalls[0]);
@@ -578,7 +578,7 @@ async function runProviderIdentityFastPathTests(){
     return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/paradise.m3u8'}]});}};
   }});
   paradise.select({id:123,malId:456,title:'Example Series',provider:'AnimeParadise',providerId:'anime-known-123'});
-  paradise.providerCursor=3;
+  paradise.providerCursor=4;
   var pResult=await paradise.resolveAlternate();
   assert.strictEqual(pResult.provider,'AnimeParadise','AnimeParadise should resolve through its selected provider identity');
   var pUrl=new URL(paradiseCalls[0]);
@@ -591,7 +591,7 @@ async function runProviderIdentityFastPathTests(){
   }});
   merged.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-should-not-leak',
     providerIds:{kitsu:'kitsu-should-not-leak',animeparadise:'anime-canonical-456'}});
-  merged.providerCursor=3;
+  merged.providerCursor=4;
   await merged.resolveAlternate();
   assert.strictEqual(new URL(mergedCalls[0]).searchParams.get('providerId'),'anime-canonical-456',
     'AnimeParadise must receive its own ID from merged provider identities, not the generic provider ID');
@@ -601,7 +601,7 @@ async function runProviderIdentityFastPathTests(){
     return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://cdn.example/paradise.m3u8'}]});}};
   }});
   noParadise.select({id:123,title:'Example Series',provider:'Kitsu',providerId:'kitsu-only'});
-  noParadise.providerCursor=3;
+  noParadise.providerCursor=4;
   await noParadise.resolveAlternate();
   assert.strictEqual(new URL(noParadiseCalls[0]).searchParams.get('providerId'),'',
     'a non-AnimeParadise ID must never be sent as an AnimeParadise provider ID');
