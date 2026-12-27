@@ -527,9 +527,31 @@ StreamOrchestrator.prototype.resolveAnimeDunya=async function(sequence,reason){
   if(!this.selected.id&&!this.selected.malId)throw new Error('AnimeDunya requires an AniList or MAL identity.');
   this.onState('Checking AnimeDunya…','');
   this.onLog('Provider attempt 3/6 · AnimeDunya · '+(reason||'Xanime unavailable'));
+  var malId=Number(this.selected.malId)||0;
+  if(!malId){
+    this.onLog('AnimeDunya identity · resolving MAL ID through Kitsu mapping; AniList GraphQL is not used by the provider Worker.');
+    try{
+      var identity=await this.requestJson('/provider/anime-identity?q='+encodeURIComponent(this.selected.title),'AnimeDunya identity mapping',12000);
+      if(!this.current(sequence))return {stale:true};
+      var rows=Array.isArray(identity.results)?identity.results:[];
+      var mapped=rows.find(function(row){return Number(row.id||row.anilistId)===Number(this.selected.id);},this)||
+        rows.find(function(row){return normalize(row.title)===normalize(this.selected.title);},this);
+      malId=Number(mapped&&mapped.malId)||0;
+    }catch(identityError){
+      var mappingError=new Error('MAL identity lookup unavailable · '+(identityError.message||'Kitsu mapping failed'));
+      mappingError.providerNeutral=true;
+      throw mappingError;
+    }
+    if(!malId){
+      var missingIdentity=new Error('No MAL ID is available from Kitsu identity mapping; AnimeDunya lookup skipped.');
+      missingIdentity.providerNeutral=true;
+      throw missingIdentity;
+    }
+    this.selected.malId=malId;
+    this.onLog('AnimeDunya identity · MAL '+malId+' resolved; continuing to AnimeDunya.');
+  }
   var q=new URLSearchParams({
-    anilistId:String(this.selected.id||''),
-    malId:String(this.selected.malId||''),
+    malId:String(malId),
     ep:String(this.episode),
     type:'sub'
   });
@@ -617,10 +639,12 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
         return result;
       }catch(error){
         if(!self.current(seq))return {stale:true};
-        if(self.providerHealth){
+        if(self.providerHealth&&!error.providerNeutral){
           self.providerHealth.recordFailure(provider,'resolution',error);
           var providerHealth=self.providerHealth.get(provider);
           self.onLog('Provider health · '+provider+' '+providerHealth.status+' · '+providerHealth.consecutiveFailures+' consecutive failure(s)'+(providerHealth.remainingMs?' · cooldown '+Math.ceil(providerHealth.remainingMs/1000)+'s':'')+'.');
+        }else if(error.providerNeutral){
+          self.onLog('Provider health · '+provider+' unchanged · identity prerequisite failed outside the provider.');
         }
         failures.push(provider+': '+error.message);
         if(self.restoringSession){
