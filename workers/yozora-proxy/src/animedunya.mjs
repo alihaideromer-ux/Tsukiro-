@@ -21,26 +21,12 @@ async function requestText(url, referer) {
   return body;
 }
 
-async function resolveMalId(anilistId, suppliedMalId) {
+function resolveMalId(suppliedMalId) {
   const known = Number(suppliedMalId);
   if (Number.isSafeInteger(known) && known > 0) return known;
-  const id = Number(anilistId);
-  if (!Number.isSafeInteger(id) || id < 1) throw new Error("AnimeDunya requires a valid AniList ID or MAL ID.");
-  const response = await fetch("https://graphql.anilist.co", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Accept": "application/json" },
-    body: JSON.stringify({
-      query: "query ($id:Int) { Media(id:$id,type:ANIME) { idMal } }",
-      variables: { id }
-    })
-  });
-  const payload = await response.json();
-  if (!response.ok || payload.errors || !payload.data?.Media?.idMal) {
-    const error = new Error(payload.errors?.[0]?.message || "AnimeDunya could not map this AniList ID to MAL.");
-    error.status = response.status || 404;
-    throw error;
-  }
-  return Number(payload.data.Media.idMal);
+  const error = new Error("AnimeDunya requires a MAL ID. Resolve AniList identity before provider lookup.");
+  error.status = 422;
+  throw error;
 }
 
 function extractArray(html, key) {
@@ -110,7 +96,7 @@ export async function resolveAnimeDunya(options = {}) {
   const episode = Number(options.ep);
   if (!Number.isSafeInteger(episode) || episode < 1) throw new Error("Invalid AnimeDunya episode number.");
 
-  const malId = await resolveMalId(options.anilistId, options.malId);
+  const malId = resolveMalId(options.malId);
   const seriesUrl = BASE + "/en/anime/" + malId;
   const seriesHtml = await requestText(seriesUrl);
   const episodes = extractArray(seriesHtml, "episodes");
