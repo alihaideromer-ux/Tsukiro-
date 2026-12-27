@@ -70,11 +70,11 @@ async function fetchPage(url, referer, signal, allowEmbed = false) {
 }
 function parseSearch(html) {
   const results = [];
-  for (const cardMatch of String(html || "").matchAll(/<article\b[^>]*class=["'][^"']*\bnv-anime-card\b[^"']*["'][^>]*>([\s\S]*?)<\/article>/gi)) {
+  for (const cardMatch of String(html || "").matchAll(/<article\b[^>]*class\s*=\s*["'][^"']*\bnv-anime-card\b[^"']*["'][^>]*>([\s\S]*?)<\/article>/gi)) {
     const card = cardMatch[1];
-    const heading = card.match(/<h3\b[^>]*class=["'][^"']*\bnv-anime-title\b[^"']*["'][^>]*>([\s\S]*?)<\/h3>/i);
+    const heading = card.match(/<h3\b[^>]*class\s*=\s*["'][^"']*\bnv-anime-title\b[^"']*["'][^>]*>([\s\S]*?)<\/h3>/i);
     const anchor = (heading && heading[1].match(/<a\b[^>]*>/i)) ||
-      card.match(/<a\b[^>]*class=["'][^"']*\bnv-anime-thumb[^"']*["'][^>]*>/i);
+      card.match(/<a\b[^>]*class\s*=\s*["'][^"']*\bnv-anime-thumb[^"']*["'][^>]*>/i);
     if (!anchor) continue;
     const href = attr(anchor[0], "href");
     const parsed = (() => { try { return new URL(href, BASE); } catch (_) { return null; } })();
@@ -109,9 +109,9 @@ export async function searchAniNeko(query, signal) {
 }
 function parseEpisodes(html) {
   const episodes = [];
-  for (const match of String(html || "").matchAll(/<article\b[^>]*class=["'][^"']*\bnv-info-episode-item\b[^"']*["'][^>]*>([\s\S]*?)<\/article>/gi)) {
+  for (const match of String(html || "").matchAll(/<article\b[^>]*class\s*=\s*["'][^"']*\bnv-info-episode-item\b[^"']*["'][^>]*>([\s\S]*?)<\/article>/gi)) {
     const block = match[1];
-    const anchor = block.match(/<a\b[^>]*class=["'][^"']*\bnv-info-episode-main\b[^"']*["'][^>]*>/i);
+    const anchor = block.match(/<a\b[^>]*class\s*=\s*["'][^"']*\bnv-info-episode-main\b[^"']*["'][^>]*>/i);
     if (!anchor) continue;
     const href = attr(anchor[0], "href");
     const parsed = (() => { try { return new URL(href, BASE); } catch (_) { return null; } })();
@@ -138,7 +138,7 @@ function parseEpisodes(html) {
 }
 function parseServerButtons(html) {
   const servers = [];
-  for (const match of String(html || "").matchAll(/<button\b[^>]*class=["'][^"']*\bnv-server-btn\b[^"']*["'][^>]*>([\s\S]*?)<\/button>/gi)) {
+  for (const match of String(html || "").matchAll(/<button\b[^>]*class\s*=\s*["'][^"']*\bnv-server-btn\b[^"']*["'][^>]*>([\s\S]*?)<\/button>/gi)) {
     const tag = match[0].match(/<button\b[^>]*>/i)?.[0] || "";
     const rawUrl = attr(tag, "data-video");
     if (!rawUrl) continue;
