@@ -1,0 +1,100 @@
+name: AllManga Live Provider Probe
+on:
+  push:
+    branches: [anineko-provider-v1-main]
+    paths:
+      - ".github/workflows/allmanga-live-probe.yml"
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Search, load episodes, decrypt sources and probe media
+        continue-on-error: true
+        run: |
+          node <<'NODE'
+          const API="https://api.allanime.day/api";
+          const headers={
+            "Content-Type":"application/json",
+            "Referer":"https://allmanga.to",
+            "Origin":"https://allmanga.to",
+            "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/121.0"
+          };
+          async function post(query,variables){
+            const r=await fetch(API,{method:"POST",headers,body:JSON.stringify({query,variables})});
+            const t=await r.text(); console.log("GraphQL POST",r.status,"bytes",t.length);
+            if(!r.ok) throw new Error("GraphQL HTTP "+r.status+" "+t.slice(0,180));
+            return JSON.parse(t);
+          }
+          function decodeSource(v){
+            const hex=v.startsWith("--")?v.slice(2):v;
+            const b=new Uint8Array(hex.length>>>1);
+            for(let i=0;i<hex.length;i+=2)b[i>>>1]=parseInt(hex.slice(i,i+2),16)^0x38;
+            return new TextDecoder("latin1").decode(b).replace(/\/clock(?=\?|$)/,"/clock.json");
+          }
+          async function decrypt(blob){
+            const bin=atob(blob.replace(/-/g,"+").replace(/_/g,"/"));
+            const data=Uint8Array.from(bin,c=>c.charCodeAt(0));
+            const nonce=data.subarray(1,13), cipher=data.subarray(13,data.length-16);
+            const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("Xot36i3lK3:v1"));
+            const key=await crypto.subtle.importKey("raw",digest,{name:"AES-CTR"},false,["decrypt"]);
+            const counter=new Uint8Array(16);counter.set(nonce,0);new DataView(counter.buffer).setUint32(12,2,false);
+            const plain=await crypto.subtle.decrypt({name:"AES-CTR",counter,length:64},key,cipher);
+            return JSON.parse(new TextDecoder().decode(plain));
+          }
+          async function run(){
+            const search=await post(`query($search: SearchInput,$limit:Int,$page:Int,$countryOrigin:VaildCountryOriginEnumType){shows(search:$search,limit:$limit,page:$page,countryOrigin:$countryOrigin){edges{_id name englishName availableEpisodes __typename}}}`,{
+              search:{allowAdult:false,allowUnknown:false,query:"Frieren"},limit:40,page:1,countryOrigin:"ALL"
+            });
+            const edges=search.data?.shows?.edges||[];
+            const show=edges.find(x=>(x.englishName||x.name||"").toLowerCase().includes("beyond journey"))||edges[0];
+            if(!show) throw new Error("AllManga search returned no Frieren candidates");
+            console.log("Selected",show.englishName||show.name,"id",show._id,"languages",JSON.stringify(show.availableEpisodes));
+            const eps=await post(`query($showId:String!){show(_id:$showId){_id availableEpisodesDetail}}`,{showId:show._id});
+            const detail=eps.data?.show?.availableEpisodesDetail||{};
+            const ep=(detail.sub||[]).find(x=>String(x)==="1")||detail.sub?.[0];
+            if(!ep) throw new Error("AllManga has no sub episodes for selected show");
+            console.log("Episode selected",ep,"sub count",(detail.sub||[]).length,"dub count",(detail.dub||[]).length);
+            const vars={showId:show._id,translationType:"sub",episodeString:String(ep)};
+            const ext={persistedQuery:{version:1,sha256Hash:"d405d0edd690624b66baba3068e0edc3ac90f1597d898a1ec8db4e5c43c00fec"}};
+            const url=API+"?variables="+encodeURIComponent(JSON.stringify(vars))+"&extensions="+encodeURIComponent(JSON.stringify(ext));
+            const srcRes=await fetch(url,{headers});
+            const srcText=await srcRes.text();console.log("Persisted source query",srcRes.status,"bytes",srcText.length);
+            if(!srcRes.ok) throw new Error("Source query HTTP "+srcRes.status);
+            const srcJson=JSON.parse(srcText);
+            let sources=[];
+            if(srcJson.data?.tobeparsed){
+              const parsed=await decrypt(srcJson.data.tobeparsed);
+              sources=parsed.episode?.sourceUrls||parsed.data?.episode?.sourceUrls||[];
+            } else console.log("No tobeparsed payload; response keys",Object.keys(srcJson.data||{}));
+            console.log("Decoded source count",sources.length);
+            const candidates=[];
+            for(const s of sources.slice(0,8)){
+              let raw=s.sourceUrl||"";
+              if(raw.startsWith("--")) raw=decodeSource(raw);
+              if(raw.startsWith("/")) raw="https://allanime.day"+raw;
+              if(raw.startsWith("//")) raw="https:"+raw;
+              try{candidates.push({url:raw,name:s.sourceName||"",priority:s.priority||0,host:new URL(raw).hostname});}catch{}
+            }
+            console.log("Candidates",JSON.stringify(candidates.map(x=>({name:x.name,host:x.host,path:new URL(x.url).pathname,priority:x.priority}))));
+            for(const c of candidates){
+              if(c.url.includes("/clock.json")){
+                const r=await fetch(c.url,{headers:{Referer:"https://allmanga.to", "User-Agent":headers["User-Agent"]}});
+                const t=await r.text();console.log("clock",c.host,r.status,"bytes",t.length);
+                if(r.ok){const j=JSON.parse(t);console.log("clock links",(j.links||[]).slice(0,5).map(x=>({host:(()=>{try{return new URL(x.link).hostname}catch{return ""}})(),hls:!!x.hls,resolution:x.resolutionStr||""})));}
+              } else if(/\.m3u8(?:\?|$)|\.mp4(?:\?|$)/i.test(c.url)){
+                const r=await fetch(c.url,{headers:{Referer:"https://allmanga.to","User-Agent":headers["User-Agent"],Range:"bytes=0-31"}});
+                const b=new Uint8Array(await r.arrayBuffer());console.log("media probe",c.host,r.status,r.headers.get("content-type"),"bytes",b.length,"magic",Array.from(b.slice(0,8)));
+              } else {
+                const r=await fetch(c.url,{headers:{Referer:"https://allmanga.to","User-Agent":headers["User-Agent"]}});
+                const t=await r.text();console.log("embed probe",c.host,r.status,"bytes",t.length,"title",(t.match(/<title[^>]*>([^<]*)/i)||[])[1]||"");
+              }
+            }
+          }
+          run().catch(e=>{console.error(e.stack||e.message);process.exitCode=1;});
+          NODE
