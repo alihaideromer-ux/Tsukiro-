@@ -1,0 +1,65 @@
+name: KAA Live Provider Probe
+on:
+  push:
+    branches: [anineko-provider-v1-main]
+    paths:
+      - ".github/workflows/kaa-live-probe.yml"
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Probe KAA search, episode servers and HLS manifest
+        continue-on-error: true
+        run: |
+          node <<'NODE'
+          const BASE="https://kaa.al";
+          const H={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"application/json"};
+          async function req(url,init={}){
+            const r=await fetch(url,{headers:{...H,...(init.headers||{})},...init});
+            const t=await r.text();console.log(new URL(url).pathname,"HTTP",r.status,"bytes",t.length);
+            if(!r.ok) throw new Error("HTTP "+r.status+" "+t.slice(0,180));
+            return JSON.parse(t);
+          }
+          async function run(){
+            const search=await req(BASE+"/api/fsearch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({page:1,query:"Frieren"})});
+            const rows=search.result||[];
+            console.log("Search results",JSON.stringify(rows.slice(0,8).map(x=>({slug:x.slug,title:x.title_en||x.title,year:x.year,type:x.type,locales:x.locales}))));
+            const show=rows.find(x=>(x.title_en||x.title||"").toLowerCase().includes("beyond journey")&&!/mini|season\\s*2/i.test(x.title_en||x.title||""))||rows[0];
+            if(!show) throw new Error("No KAA Frieren search result");
+            console.log("Selected",show.slug,show.title_en||show.title);
+            const info=await req(BASE+"/api/show/"+encodeURIComponent(show.slug));
+            console.log("Show info keys",Object.keys(info),"locales",info.locales,"type",info.type);
+            const page=await req(BASE+"/api/show/"+encodeURIComponent(show.slug)+"/episodes?ep=1&lang=ja-JP");
+            const eps=page.result||[];
+            console.log("Episode page",JSON.stringify(eps.slice(0,3).map(x=>({slug:x.slug,episode_number:x.episode_number,title:x.title}))));
+            const ep=eps.find(x=>Number(x.episode_number)===1)||eps[0];
+            if(!ep) throw new Error("No KAA episode result");
+            const full="ep-"+ep.episode_number+"-"+ep.slug;
+            const servers=await req(BASE+"/api/show/"+encodeURIComponent(show.slug)+"/episode/"+encodeURIComponent(full));
+            console.log("Servers",JSON.stringify((servers.servers||[]).map(x=>({name:x.name,srcHost:(()=>{try{return new URL(x.src).hostname}catch{return ""}})(),hasId:/[?&]id=/.test(x.src||"")}))));
+            const server=(servers.servers||[]).find(x=>/[?&]id=/.test(x.src||""));
+            if(!server) throw new Error("No KAA server with manifest ID");
+            const id=new URL(server.src).searchParams.get("id");
+            const manifest="https://hls.krussdomi.com/manifest/"+encodeURIComponent(id)+"/master.m3u8";
+            const mr=await fetch(manifest,{headers:{...H,Referer:"https://krussdomi.com/"}});
+            const mt=await mr.text();
+            console.log("HLS manifest",mr.status,mr.headers.get("content-type"),"bytes",mt.length,"startsWithM3U",mt.trimStart().startsWith("#EXTM3U"));
+            console.log("Manifest preview",mt.split(/\\r?\\n/).slice(0,8).join(" | "));
+            if(mr.ok&&mt.trimStart().startsWith("#EXTM3U")){
+              const segment=mt.split(/\\r?\\n/).map(x=>x.trim()).find(x=>x&&!x.startsWith("#"));
+              if(segment){
+                const segUrl=new URL(segment,manifest);
+                const sr=await fetch(segUrl,{headers:{...H,Referer:"https://krussdomi.com/",Range:"bytes=0-31"}});
+                const bytes=new Uint8Array(await sr.arrayBuffer());
+                console.log("Segment",segUrl.hostname,sr.status,sr.headers.get("content-type"),"bytes",bytes.length,"magic",Array.from(bytes.slice(0,8)));
+              }
+            }
+          }
+          run().catch(e=>{console.error(e.stack||e.message);process.exitCode=1;});
+          NODE
