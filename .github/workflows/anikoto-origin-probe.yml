@@ -20,6 +20,6 @@ jobs:
             echo "HTTP $code"
             grep -iE "^(content-type|x-ratelimit|retry-after):" /tmp/anikoto-headers.txt || true
             if [ -s /tmp/anikoto-body.json ]; then
-              node -e 'const fs=require("fs"); try { const x=JSON.parse(fs.readFileSync("/tmp/anikoto-body.json","utf8")); console.log("JSON keys:",Object.keys(x)); console.log("ok:",x.ok,"anime keys:",x.anime&&Object.keys(x.anime),"episodes:",Array.isArray(x.episodes)?x.episodes.length:undefined); const e=(x.episodes||[])[0]; if(e) console.log("first episode keys:",Object.keys(e),"embed keys:",e.embed_url&&Object.keys(e.embed_url)); } catch(e) { console.log(fs.readFileSync("/tmp/anikoto-body.json","utf8").slice(0,350)); }'
+              node -e 'const fs=require("fs"); try { const x=JSON.parse(fs.readFileSync("/tmp/anikoto-body.json","utf8")); const d=x.data; console.log("JSON keys:",Object.keys(x),"ok:",x.ok,"data type:",Array.isArray(d)?"array":typeof d,"data keys:",d&&Object.keys(d)); if(Array.isArray(d)) console.log("first data item:",JSON.stringify(d[0]).slice(0,1600)); if(d&&Array.isArray(d.episodes)) { console.log("episode count:",d.episodes.length); const e=d.episodes[0]; console.log("first episode keys:",Object.keys(e),"embed:",e.embed_url); } if(d&&d.anime) console.log("anime keys:",Object.keys(d.anime)); } catch(e) { console.log(fs.readFileSync("/tmp/anikoto-body.json","utf8").slice(0,600)); }'
             fi
           done
