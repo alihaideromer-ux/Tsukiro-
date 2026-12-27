@@ -7,15 +7,15 @@ function decode(value) {
     .replace(/&#39;|&#x27;/gi, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 }
 function stripTags(value) {
-  return decode(String(value || "").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ")).trim();
+  return decode(String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ")).trim();
 }
 function attr(tag, name) {
-  const match = String(tag || "").match(new RegExp("\\b" + name + "=[\"']([^\"']*)[\"']", "i"));
+  const match = String(tag || "").match(new RegExp("\b" + name + "=[\"']([^\"']*)[\"']", "i"));
   return match ? decode(match[1]) : "";
 }
 function norm(value) {
   return String(value || "").toLowerCase().normalize("NFKC").normalize("NFKD")
-    .replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "").trim();
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "").trim();
 }
 function titleScore(query, candidate, slug) {
   const q = norm(query), a = norm(candidate), s = norm(String(slug || "").replace(/-/g, " "));
@@ -28,11 +28,11 @@ function titleScore(query, candidate, slug) {
   return Math.round(75 * hits / Math.max(words.length, 1));
 }
 function allowedEmbedHost(host) {
-  const value = String(host || "").toLowerCase().replace(/\\.$/, "");
+  const value = String(host || "").toLowerCase().replace(/\.$/, "");
   return EMBED_HOSTS.some(domain => value === domain || value.endsWith("." + domain));
 }
 async function fetchPage(url, referer, signal, allowEmbed = false) {
-  const target = /^https?:\\/\\//i.test(url) ? url : new URL(url, BASE).toString();
+  const target = /^https?:\/\//i.test(url) ? url : new URL(url, BASE).toString();
   const parsed = new URL(target);
   if (allowEmbed ? !allowedEmbedHost(parsed.hostname) : parsed.origin !== BASE) {
     throw new Error("AniNeko request escaped its approved provider hosts");
@@ -57,17 +57,17 @@ async function fetchPage(url, referer, signal, allowEmbed = false) {
 }
 function parseSearch(html) {
   const results = [];
-  for (const cardMatch of String(html || "").matchAll(/<article\\b[^>]*class=["'][^"']*\\bnv-anime-card\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/article>/gi)) {
+  for (const cardMatch of String(html || "").matchAll(/<article\b[^>]*class=["'][^"']*\bnv-anime-card\b[^"']*["'][^>]*>([\s\S]*?)<\/article>/gi)) {
     const card = cardMatch[1];
-    const anchor = card.match(/<a\\b[^>]*class=["'][^"']*\\bnv-anime-title[^"']*["'][^>]*>/i) ||
-      card.match(/<a\\b[^>]*class=["'][^"']*\\bnv-anime-thumb[^"']*["'][^>]*>/i);
+    const anchor = card.match(/<a\b[^>]*class=["'][^"']*\bnv-anime-title[^"']*["'][^>]*>/i) ||
+      card.match(/<a\b[^>]*class=["'][^"']*\bnv-anime-thumb[^"']*["'][^>]*>/i);
     if (!anchor) continue;
     const href = attr(anchor[0], "href");
     const parsed = (() => { try { return new URL(href, BASE); } catch (_) { return null; } })();
-    if (!parsed || parsed.origin !== BASE || !/^\\/watch\\/[a-z0-9._~-]+\\/?$/i.test(parsed.pathname)) continue;
-    const title = attr(anchor[0], "title") || stripTags(card.match(/<h3\\b[^>]*>([\\s\\S]*?)<\\/h3>/i)?.[1] || "");
+    if (!parsed || parsed.origin !== BASE || !/^\/watch\/[a-z0-9._~-]+\/?$/i.test(parsed.pathname)) continue;
+    const title = attr(anchor[0], "title") || stripTags(card.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i)?.[1] || "");
     if (!title) continue;
-    results.push({ title, path: parsed.pathname.replace(/\\/$/, "") });
+    results.push({ title, path: parsed.pathname.replace(/\/$/, "") });
   }
   const seen = new Set();
   return results.filter(item => {
@@ -95,19 +95,19 @@ export async function searchAniNeko(query, signal) {
 }
 function parseEpisodes(html) {
   const episodes = [];
-  for (const match of String(html || "").matchAll(/<article\\b[^>]*class=["'][^"']*\\bnv-info-episode-item\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/article>/gi)) {
+  for (const match of String(html || "").matchAll(/<article\b[^>]*class=["'][^"']*\bnv-info-episode-item\b[^"']*["'][^>]*>([\s\S]*?)<\/article>/gi)) {
     const block = match[1];
-    const anchor = block.match(/<a\\b[^>]*class=["'][^"']*\\bnv-info-episode-main\\b[^"']*["'][^>]*>/i);
+    const anchor = block.match(/<a\b[^>]*class=["'][^"']*\bnv-info-episode-main\b[^"']*["'][^>]*>/i);
     if (!anchor) continue;
     const href = attr(anchor[0], "href");
     const parsed = (() => { try { return new URL(href, BASE); } catch (_) { return null; } })();
-    if (!parsed || parsed.origin !== BASE || !/^\\/watch\\/[a-z0-9._~-]+\\/ep-[0-9]+(?:\\.[0-9]+)?\\/?$/i.test(parsed.pathname)) continue;
-    const numberMatch = parsed.pathname.match(/ep-([0-9]+(?:\\.[0-9]+)?)/i);
+    if (!parsed || parsed.origin !== BASE || !/^\/watch\/[a-z0-9._~-]+\/ep-[0-9]+(?:\.[0-9]+)?\/?$/i.test(parsed.pathname)) continue;
+    const numberMatch = parsed.pathname.match(/ep-([0-9]+(?:\.[0-9]+)?)/i);
     if (!numberMatch) continue;
     const number = Number(numberMatch[1]);
     if (!Number.isFinite(number) || number <= 0) continue;
-    const strong = block.match(/<strong\\b[^>]*>([\\s\\S]*?)<\\/strong>/i);
-    const span = block.match(/<span\\b[^>]*>([\\s\\S]*?)<\\/span>/i);
+    const strong = block.match(/<strong\b[^>]*>([\s\S]*?)<\/strong>/i);
+    const span = block.match(/<span\b[^>]*>([\s\S]*?)<\/span>/i);
     const numberLabel = stripTags(strong?.[1] || "");
     const titleLabel = stripTags(span?.[1] || "");
     episodes.push({
@@ -124,25 +124,25 @@ function parseEpisodes(html) {
 }
 function parseServerButtons(html) {
   const servers = [];
-  for (const match of String(html || "").matchAll(/<button\\b[^>]*class=["'][^"']*\\bnv-server-btn\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/button>/gi)) {
-    const tag = match[0].match(/<button\\b[^>]*>/i)?.[0] || "";
+  for (const match of String(html || "").matchAll(/<button\b[^>]*class=["'][^"']*\bnv-server-btn\b[^"']*["'][^>]*>([\s\S]*?)<\/button>/gi)) {
+    const tag = match[0].match(/<button\b[^>]*>/i)?.[0] || "";
     const rawUrl = attr(tag, "data-video");
     if (!rawUrl) continue;
     let url;
     try { url = new URL(rawUrl, BASE); } catch (_) { continue; }
     if (url.protocol !== "https:" && url.protocol !== "http:") continue;
-    const label = stripTags(match[1]).replace(/\\s+/g, " ").trim();
+    const label = stripTags(match[1]).replace(/\s+/g, " ").trim();
     const quality = /1080/i.test(label) ? "1080p" : (/720/i.test(label) ? "720p" : (/480/i.test(label) ? "480p" : (/360/i.test(label) ? "360p" : "auto")));
     servers.push({ url: url.toString(), server: label || "AniNeko server", quality });
   }
   return servers;
 }
 function extractDirectSources(html, referer, server, quality, audio) {
-  const body = String(html || "").replace(/\\\\\\//g, "/");
+  const body = String(html || "").replace(/\\\//g, "/");
   const out = [];
   const patterns = [
-    { re: /https?:\\/\\/[^"'\\s<>\\\\]+?\\/[^"'\\s<>\\\\/]+\\.m3u8(?:[?#][^"'\\s<>\\\\]*)?/i, type: "hls" },
-    { re: /https?:\\/\\/[^"'\\s<>\\\\]+?\\/[^"'\\s<>\\\\/]+\\.mp4(?:[?#][^"'\\s<>\\\\]*)?/i, type: "mp4" }
+    { re: /https?:\/\/[^"'\s<>\\]+?\/[^"'\s<>\\/]+\.m3u8(?:[?#][^"'\s<>\\]*)?/i, type: "hls" },
+    { re: /https?:\/\/[^"'\s<>\\]+?\/[^"'\s<>\\/]+\.mp4(?:[?#][^"'\s<>\\]*)?/i, type: "mp4" }
   ];
   for (const pattern of patterns) {
     const match = body.match(pattern.re);
@@ -161,8 +161,8 @@ async function resolveEmbed(server, audio, signal) {
   const host = new URL(server.url).hostname;
   if (!allowedEmbedHost(host)) {
     // Provider page may expose a direct media URL; only approved embed hosts are fetched.
-    if (/\\.(m3u8|mp4)(?:$|[?#])/i.test(server.url)) {
-      const type = /\\.m3u8(?:$|[?#])/i.test(server.url) ? "hls" : "mp4";
+    if (/\.(m3u8|mp4)(?:$|[?#])/i.test(server.url)) {
+      const type = /\.m3u8(?:$|[?#])/i.test(server.url) ? "hls" : "mp4";
       return [{ url: server.url, referer: BASE + "/", server: server.server, quality: server.quality, audio, type }];
     }
     throw new Error("Unapproved AniNeko embed host: " + host);
@@ -179,7 +179,7 @@ export async function resolveAniNeko({ title, providerId, ep, type = "sub" }) {
   const timer = setTimeout(() => controller.abort("AniNeko resolution timed out"), 14500);
   try {
     let path = String(providerId || "").trim();
-    if (path && !/^\\/watch\\/[a-z0-9._~-]+\\/?$/i.test(path)) throw new Error("Invalid AniNeko series ID");
+    if (path && !/^\/watch\/[a-z0-9._~-]+\/?$/i.test(path)) throw new Error("Invalid AniNeko series ID");
     if (!path) {
       const found = await searchAniNeko(query, controller.signal);
       const ranked = found.results.slice().sort((a, b) => b.score - a.score);
