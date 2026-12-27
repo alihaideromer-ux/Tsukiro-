@@ -522,9 +522,51 @@ StreamOrchestrator.prototype.resolveXanime=async function(sequence,reason){
   if(!data.found&&(!Array.isArray(data.sources)||!data.sources.length))throw new Error(data.message||'Xanime did not find this episode.');
   return this.publishSources(this.normalizeSources(data,'Xanime','https://xanime.me/'),'Xanime',sequence);
 };
+StreamOrchestrator.prototype.resolveAnimeDunya=async function(sequence,reason){
+  if(this.mode!=='sub')throw new Error('AnimeDunya supports Sub only.');
+  if(!this.selected.id&&!this.selected.malId){
+    var noIdentity=new Error('AnimeDunya skipped · no AniList or MAL identity is available for this title.');
+    noIdentity.providerNeutral=true;
+    throw noIdentity;
+  }
+  this.onState('Checking AnimeDunya…','');
+  this.onLog('Provider attempt 3/6 · AnimeDunya · '+(reason||'Xanime unavailable'));
+  var malId=Number(this.selected.malId)||0;
+  if(!malId){
+    this.onLog('AnimeDunya identity · resolving MAL ID through Kitsu mapping; AniList GraphQL is not used by the provider Worker.');
+    try{
+      var identity=await this.requestJson('/provider/anime-identity?q='+encodeURIComponent(this.selected.title),'AnimeDunya identity mapping',12000);
+      if(!this.current(sequence))return {stale:true};
+      var rows=Array.isArray(identity.results)?identity.results:[];
+      var mapped=rows.find(function(row){return Number(row.id||row.anilistId)===Number(this.selected.id);},this)||
+        rows.find(function(row){return normalize(row.title)===normalize(this.selected.title);},this);
+      malId=Number(mapped&&mapped.malId)||0;
+    }catch(identityError){
+      var mappingError=new Error('MAL identity lookup unavailable · '+(identityError.message||'Kitsu mapping failed'));
+      mappingError.providerNeutral=true;
+      throw mappingError;
+    }
+    if(!malId){
+      var missingIdentity=new Error('No MAL ID is available from Kitsu identity mapping; AnimeDunya lookup skipped.');
+      missingIdentity.providerNeutral=true;
+      throw missingIdentity;
+    }
+    this.selected.malId=malId;
+    this.onLog('AnimeDunya identity · MAL '+malId+' resolved; continuing to AnimeDunya.');
+  }
+  var q=new URLSearchParams({
+    malId:String(malId),
+    ep:String(this.episode),
+    type:'sub'
+  });
+  var data=await this.requestJson('/provider/animedunya?'+q.toString(),'AnimeDunya provider',30000);
+  if(!this.current(sequence))return {stale:true};
+  if(!data.found||!data.available)throw new Error(data.error||data.message||'AnimeDunya has no playable Sub episode.');
+  return this.publishSources(this.normalizeSources(data,'AnimeDunya','https://anime-dunya.com/'),'AnimeDunya',sequence);
+};
 StreamOrchestrator.prototype.resolveAnimeGG=async function(sequence,reason){
   this.onState('Checking AnimeGG…','');
-  this.onLog('Provider attempt 3/5 · AnimeGG · '+(reason||'Xanime unavailable'));
+  this.onLog('Provider attempt 4/6 · AnimeGG · '+(reason||'Xanime unavailable'));
   var animeGGId=this.selected.providerIds&&this.selected.providerIds.animegg||
     (String(this.selected.provider||'').toLowerCase()==='animegg'?this.selected.providerId:'');
   if(animeGGId)this.onLog('AnimeGG identity fast path · reusing its provider-specific series slug · skipping catalogue search.');
@@ -537,7 +579,7 @@ StreamOrchestrator.prototype.resolveAnimeGG=async function(sequence,reason){
 StreamOrchestrator.prototype.resolveAniZone=async function(sequence,reason){
   if(this.mode!=='sub')throw new Error('AniZone supports Sub only.');
   this.onState('Checking AniZone…','');
-  this.onLog('Provider attempt 4/5 · AniZone · '+(reason||'Xanime unavailable'));
+  this.onLog('Provider attempt 5/6 · AniZone · '+(reason||'Xanime unavailable'));
   var aniZoneId=this.selected.providerIds&&this.selected.providerIds.anizone||
     (String(this.selected.provider||'').toLowerCase()==='anizone'?this.selected.providerId:'');
   if(aniZoneId)this.onLog('AniZone identity fast path · reusing selected provider series slug · skipping catalogue search.');
@@ -556,7 +598,7 @@ StreamOrchestrator.prototype.resolveAniZone=async function(sequence,reason){
 StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason){
   if(this.mode!=='sub')throw new Error('AnimeParadise supports Sub only.');
   this.onState('Checking AnimeParadise…','');
-  this.onLog('Provider attempt 5/5 · AnimeParadise · '+(reason||'AnimeGG unavailable'));
+  this.onLog('Provider attempt 6/6 · AnimeParadise · '+(reason||'AnimeGG unavailable'));
   var animeParadiseId=this.selected.animeParadiseId||
     (this.selected.providerIds&&this.selected.providerIds.animeparadise)||
     (String(this.selected.provider||'').toLowerCase()==='animeparadise'?this.selected.providerId:'');
@@ -567,7 +609,7 @@ StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason
   if(!data.found||!data.available)throw new Error(data.message||'AnimeParadise has no playable episode.');
   return this.publishSources(this.normalizeSources(data,'AnimeParadise','https://animeparadise.moe/'),'AnimeParadise',sequence);
 };
-StreamOrchestrator.prototype.providerOrder=['MegaPlay','Xanime','AnimeGG','AniZone','AnimeParadise'];
+StreamOrchestrator.prototype.providerOrder=['MegaPlay','Xanime','AnimeDunya','AnimeGG','AniZone','AnimeParadise'];
 StreamOrchestrator.prototype.resolveNextProvider=function(reason){
   if(this.providerResolutionPromise)return this.providerResolutionPromise;
   var self=this;
@@ -592,6 +634,7 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
       try{
         if(provider==='MegaPlay')result=await self.resolveMegaPlay(seq,reason);
         else if(provider==='Xanime')result=await self.resolveXanime(seq,reason);
+        else if(provider==='AnimeDunya')result=await self.resolveAnimeDunya(seq,reason);
         else if(provider==='AnimeGG')result=await self.resolveAnimeGG(seq,reason);
         else if(provider==='AniZone')result=await self.resolveAniZone(seq,reason);
         else result=await self.resolveAnimeParadise(seq,reason);
@@ -600,10 +643,12 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
         return result;
       }catch(error){
         if(!self.current(seq))return {stale:true};
-        if(self.providerHealth){
+        if(self.providerHealth&&!error.providerNeutral){
           self.providerHealth.recordFailure(provider,'resolution',error);
           var providerHealth=self.providerHealth.get(provider);
           self.onLog('Provider health · '+provider+' '+providerHealth.status+' · '+providerHealth.consecutiveFailures+' consecutive failure(s)'+(providerHealth.remainingMs?' · cooldown '+Math.ceil(providerHealth.remainingMs/1000)+'s':'')+'.');
+        }else if(error.providerNeutral){
+          self.onLog('Provider health · '+provider+' unchanged · identity prerequisite failed outside the provider.');
         }
         failures.push(provider+': '+error.message);
         if(self.restoringSession){
@@ -619,7 +664,7 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
     if(!self.current(seq))return {stale:true};
     var error=new Error('All configured providers failed · '+failures.join(' · '));
     self.onState('All providers exhausted. No playable source was found.','bad');
-    self.onLog('Provider chain exhausted · MegaPlay → Xanime → AnimeGG → AniZone → AnimeParadise.');
+    self.onLog('Provider chain exhausted · MegaPlay → Xanime → AnimeDunya → AnimeGG → AniZone → AnimeParadise.');
     self.onError(error);
     return {error:error,failures:failures};
   })().finally(function(){

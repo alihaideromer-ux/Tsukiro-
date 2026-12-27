@@ -4,6 +4,7 @@ import { resolveAnimeParadise, searchAnimeParadise } from "./animeparadise.mjs";
 import { resolveAniZone, searchAniZone } from "./anizone.mjs";
 import { resolveAnimeGG, searchAnimeGG } from "./animegg.mjs";
 import { resolveMegaPlay } from "./megaplay.mjs";
+import { resolveAnimeDunya } from "./animedunya.mjs";
 import { searchAniListIdentity } from "./kitsu-identity.mjs";
 import { isAllowedHost } from "./proxy-policy.mjs";
 import { isAllowedOrigin } from "./cors-policy.mjs";
@@ -210,6 +211,20 @@ async function handle(request, env) {
       return Response.json(result, { headers: cors });
     } catch (error) {
       return Response.json({ provider: "AniZone", error: error?.message || "AniZone lookup failed" }, { status: 502, headers: cors });
+    }
+  }
+  if (url.pathname === "/provider/animedunya" && request.method === "GET") {
+    try {
+      const result = await resolveAnimeDunya({
+        anilistId: url.searchParams.get("anilistId"),
+        malId: url.searchParams.get("malId"),
+        ep: url.searchParams.get("ep"),
+        type: url.searchParams.get("type") || "sub"
+      });
+      return Response.json(result, { headers:cors });
+    } catch (error) {
+      const status = error?.status || 502;
+      return Response.json({ provider:"AnimeDunya", error:error?.message || "AnimeDunya lookup failed", status }, { status, headers:cors });
     }
   }
   if (url.pathname === "/provider/megaplay" && request.method === "GET") {
