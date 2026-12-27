@@ -30,7 +30,7 @@ async function fetchHtml(url, referer, signal) {
   const parsed = new URL(target);
   if (parsed.origin !== BASE) throw new Error("AnimeGG request escaped the provider origin");
   const path = parsed.pathname;
-  const cacheTtl = path.startsWith("/series/") ? 300 : (path.startsWith("/embed/") ? 180 : (/-episode-\\d+/i.test(path) ? 60 : 0));
+  const cacheTtl = path.startsWith("/series/") ? 300 : (path.startsWith("/embed/") ? 180 : (path.includes("-episode-") ? 60 : 0));
   const response = await fetch(target, {
     headers: {
       "User-Agent": UA,
