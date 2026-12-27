@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - run: node tests/sdk.test.js && node tests/megaplay-fragment-failover.test.cjs && node tests/embed-adapter.test.js && node tests/fast-discovery.test.cjs && node tests/provider-fallback.test.cjs
+      - run: npm test
         working-directory: packages/yozora-playback
   proxy-worker:
     runs-on: ubuntu-latest
