@@ -96,4 +96,32 @@ test("AniNeko rejects invalid provider identities and unsupported embed hosts", 
   });
 });
 
+
+test("AniNeko accepts whitespace around HTML attributes and its canonical www redirect", async () => {
+  const requested = [];
+  await withFetch(async (input, options) => {
+    const url = new URL(input);
+    requested.push(url.hostname);
+    assert.equal(options.redirect, "manual");
+    if (url.hostname === "anineko.to") {
+      return new Response(null, { status: 301, headers: { Location: "https://www.anineko.to/browser?keyword=Frieren" } });
+    }
+    return new Response('<article class = "nv-anime-card"><h3 class = "nv-anime-title"><a href = "/watch/frieren" title = "Frieren">Frieren</a></h3></article>');
+  }, async () => {
+    const result = await searchAniNeko("Frieren");
+    assert.equal(result.results.length, 1);
+    assert.equal(result.results[0].providerId, "/watch/frieren");
+    assert.deepEqual(requested, ["anineko.to", "www.anineko.to"]);
+  });
+});
+
+test("AniNeko refuses redirects to unapproved hosts before following them", async () => {
+  await withFetch(async () => new Response(null, {
+    status: 302,
+    headers: { Location: "https://evil.example/collect" }
+  }), async () => {
+    await assert.rejects(searchAniNeko("Frieren"), /redirected outside its approved provider hosts/);
+  });
+});
+
 console.log("AniNeko provider tests passed.");
