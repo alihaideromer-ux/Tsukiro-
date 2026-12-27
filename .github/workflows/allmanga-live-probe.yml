@@ -52,7 +52,11 @@ jobs:
               search:{allowAdult:false,allowUnknown:false,query:"Frieren"},limit:40,page:1,countryOrigin:"ALL"
             });
             const edges=search.data?.shows?.edges||[];
-            const show=edges.find(x=>(x.englishName||x.name||"").toLowerCase().includes("beyond journey"))||edges[0];
+            console.log("Search candidates",JSON.stringify(edges.slice(0,12).map(x=>({id:x._id,title:x.englishName||x.name,availableEpisodes:x.availableEpisodes}))));
+            const show=edges.find(x=>{
+              const t=(x.englishName||x.name||"").toLowerCase();
+              return t.includes("beyond journey")&&!/season\\s*\\d|mini|special/i.test(t);
+            })||edges[0];
             if(!show) throw new Error("AllManga search returned no Frieren candidates");
             console.log("Selected",show.englishName||show.name,"id",show._id,"languages",JSON.stringify(show.availableEpisodes));
             const eps=await post(`query($showId:String!){show(_id:$showId){_id availableEpisodesDetail}}`,{showId:show._id});
@@ -70,7 +74,9 @@ jobs:
             let sources=[];
             if(srcJson.data?.tobeparsed){
               const parsed=await decrypt(srcJson.data.tobeparsed);
+              console.log("Decrypted payload keys",Object.keys(parsed),"episode keys",parsed.episode&&Object.keys(parsed.episode),"data keys",parsed.data&&Object.keys(parsed.data));
               sources=parsed.episode?.sourceUrls||parsed.data?.episode?.sourceUrls||[];
+              console.log("Decrypted sourceUrls",JSON.stringify(sources).slice(0,1800));
             } else console.log("No tobeparsed payload; response keys",Object.keys(srcJson.data||{}));
             console.log("Decoded source count",sources.length);
             const candidates=[];
