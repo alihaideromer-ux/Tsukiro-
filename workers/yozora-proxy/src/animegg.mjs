@@ -148,7 +148,7 @@ async function scrapeEpisode(ep, audio) {
           const key = parsed.toString();
           if (seen.has(key)) return;
           seen.add(key);
-          const type = /\\.m3u8(?:$|\\?)/i.test(key) ? "hls" : (/\\.mp4(?:$|\\?)/i.test(key) ? "mp4" : "unknown");
+          const type = /\.m3u8(?:$|\?)/i.test(key) ? "hls" : (/\.mp4(?:$|\?)/i.test(key) ? "mp4" : "unknown");
           if (type !== "unknown") {
             sources.push({
               url: key, referer: BASE + "/", quality: candidate.quality,
