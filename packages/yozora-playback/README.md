@@ -16,4 +16,4 @@ The app should call `reportPlaybackFailure(getCurrentProvider(), error)` when al
 
 ## AnimeDunya provider
 
-AnimeDunya is a Sub-only direct-HLS fallback placed after Xanime. It uses the selected AniList ID (or known MAL ID) to resolve the AnimeDunya episode, then sends the returned HLS manifest through the existing Worker proxy. Its media and subtitle hosts are restricted to the `anime-dunya.com` domain family. Live playback must be confirmed against the staging Worker before considering the provider production-ready.
+AnimeDunya is a Sub-only direct-HLS fallback placed after Xanime. The browser-side orchestrator resolves a missing MAL ID through the existing Kitsu identity service, then sends only that MAL ID to the AnimeDunya Worker resolver. The provider Worker does not call AniList GraphQL. Identity lookup failures are kept separate from AnimeDunya provider health. The returned HLS manifest uses the existing Worker proxy, with media and subtitle hosts restricted to the `anime-dunya.com` domain family. Live playback must be confirmed against the staging Worker before considering the provider production-ready.
