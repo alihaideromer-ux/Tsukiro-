@@ -10,7 +10,7 @@ function stripTags(value) {
   return decode(String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ")).trim();
 }
 function attr(tag, name) {
-  const match = String(tag || "").match(new RegExp("\b" + name + "=[\"']([^\"']*)[\"']", "i"));
+  const match = String(tag || "").match(new RegExp("\\b" + name + "=[\"']([^\"']*)[\"']", "i"));
   return match ? decode(match[1]) : "";
 }
 function norm(value) {
