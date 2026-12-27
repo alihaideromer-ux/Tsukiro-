@@ -10,7 +10,7 @@ function stripTags(value) {
   return decode(String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ")).trim();
 }
 function attr(tag, name) {
-  const match = String(tag || "").match(new RegExp("\\b" + name + "=[\"']([^\"']*)[\"']", "i"));
+  const match = String(tag || "").match(new RegExp("\\b" + name + "\\s*=\\s*[\"']([^\"']*)[\"']", "i"));
   return match ? decode(match[1]) : "";
 }
 function norm(value) {
@@ -31,29 +31,42 @@ function allowedEmbedHost(host) {
   const value = String(host || "").toLowerCase().replace(/\.$/, "");
   return EMBED_HOSTS.some(domain => value === domain || value.endsWith("." + domain));
 }
+function allowedProviderHost(host) {
+  const value = String(host || "").toLowerCase().replace(/\.$/, "");
+  return value === "anineko.to" || value === "www.anineko.to";
+}
 async function fetchPage(url, referer, signal, allowEmbed = false) {
-  const target = /^https?:\/\//i.test(url) ? url : new URL(url, BASE).toString();
-  const parsed = new URL(target);
-  if (allowEmbed ? !allowedEmbedHost(parsed.hostname) : parsed.origin !== BASE) {
-    throw new Error("AniNeko request escaped its approved provider hosts");
+  let target = /^https?:\/\//i.test(url) ? url : new URL(url, BASE).toString();
+  const approved = allowEmbed ? allowedEmbedHost : allowedProviderHost;
+  for (let redirects = 0; redirects <= 4; redirects++) {
+    const parsed = new URL(target);
+    if ((parsed.protocol !== "https:" && parsed.protocol !== "http:") || !approved(parsed.hostname)) {
+      throw new Error("AniNeko request escaped its approved provider hosts");
+    }
+    const response = await fetch(target, {
+      headers: {
+        "User-Agent": UA,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Referer": referer || BASE + "/"
+      },
+      redirect: "manual",
+      signal
+    });
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.get("Location");
+      if (!location || redirects === 4) throw new Error("AniNeko redirect limit exceeded");
+      const next = new URL(location, target);
+      if ((next.protocol !== "https:" && next.protocol !== "http:") || !approved(next.hostname)) {
+        throw new Error("AniNeko redirected outside its approved provider hosts");
+      }
+      target = next.toString();
+      continue;
+    }
+    if (!response.ok) throw new Error("AniNeko HTTP " + response.status + " at " + parsed.pathname);
+    return await response.text();
   }
-  const response = await fetch(target, {
-    headers: {
-      "User-Agent": UA,
-      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language": "en-US,en;q=0.9",
-      "Referer": referer || BASE + "/"
-    },
-    redirect: "follow",
-    signal
-  });
-  const finalUrl = response.url ? new URL(response.url) : parsed;
-  if (allowEmbed ? !allowedEmbedHost(finalUrl.hostname) : finalUrl.origin !== BASE) {
-    throw new Error("AniNeko redirected outside its approved provider hosts");
-  }
-  const body = await response.text();
-  if (!response.ok) throw new Error("AniNeko HTTP " + response.status + " at " + parsed.pathname);
-  return body;
+  throw new Error("AniNeko redirect limit exceeded");
 }
 function parseSearch(html) {
   const results = [];
