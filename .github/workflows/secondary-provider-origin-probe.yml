@@ -11,6 +11,61 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Probe AnimeHeaven episode and MP4 gate
+        continue-on-error: true
+        run: |
+          node <<'NODE'
+          const BASE = "https://animeheaven.me";
+          const cookies = new Map();
+          function remember(res) {
+            const values = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
+            for (const raw of values) {
+              const pair = raw.split(";")[0];
+              const i = pair.indexOf("=");
+              if (i > 0) cookies.set(pair.slice(0,i), pair.slice(i+1));
+            }
+          }
+          async function get(path, extra={}) {
+            const cookie=[...cookies].map(([k,v])=>k+"="+v).join("; ");
+            const res=await fetch(new URL(path,BASE),{headers:{
+              "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+              "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+              "Referer":BASE+"/",
+              ...(cookie?{Cookie:cookie}:{}),...extra
+            }});
+            remember(res);
+            const body=await res.text();
+            console.log(path,"HTTP",res.status,"bytes",body.length);
+            if(!res.ok) throw new Error("HTTP "+res.status+" at "+path);
+            return body;
+          }
+          (async()=>{
+            await get("/");
+            const search=await get("/fastsearch.php?xhr=1&s=Frieren",{Accept:"text/html,*/*"});
+            const anchor=[...search.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)].find(m=>/anime\.php\?/i.test(m[1]));
+            if(!anchor) throw new Error("No AnimeHeaven search result");
+            const href=anchor[1].match(/href=["']([^"']+)["']/i)?.[1];
+            const id=href?.split("?")[1];
+            const title=anchor[2].replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
+            console.log("selected series",id,title);
+            if(!id) throw new Error("No series ID");
+            const series=await get("/anime.php?"+id);
+            let episodeKey=null, episodeNo=null;
+            for(const m of series.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)){
+              const attrs=m[1],inner=m[2];
+              const combined=[attrs.match(/onmouseover=["']([^"']*)/i)?.[1],attrs.match(/onclick=["']([^"']*)/i)?.[1],attrs.match(/href=["']([^"']*)/i)?.[1]].filter(Boolean).join(" ");
+              const key=combined.match(/gate[ha]\s*\(\s*["']([^"']+)["']/i)?.[1]||combined.match(/gate[ha]\s*\(\s*([^,)\s]+)/i)?.[1]||combined.match(/[?&](?:key|id)=([^&#]+)/i)?.[1];
+              const text=inner.replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
+              const num=text.match(/episode\s*([0-9]+(?:\.[0-9]+)?)/i)?.[1]||text.match(/^([0-9]+(?:\.[0-9]+)?)$/)?.[1];
+              if(key&&num){episodeKey=decodeURIComponent(key);episodeNo=num;break;}
+            }
+            console.log("episode key found",!!episodeKey,"episode",episodeNo);
+            if(!episodeKey) throw new Error("No episode gate key parsed");
+            const gate=await get("/gate.php",{Referer:BASE+"/anime.php?"+id,Origin:BASE,"Cache-Control":"no-cache",Cookie:[...cookies].map(([k,v])=>k+"="+v).concat(["key="+episodeKey]).join("; ")});
+            const sources=[...gate.matchAll(/<source\b[^>]*src=["']([^"']+)["']/gi)].map(m=>m[1]);
+            console.log("MP4 gate sources",sources.length,sources.map(u=>{try{return new URL(u,BASE).hostname}catch{return "invalid"}}));
+          })().catch(e=>{console.error(e.message);process.exitCode=1;});
+          NODE
       - name: Probe AniHQ and AnimeHeaven
         continue-on-error: true
         run: |
