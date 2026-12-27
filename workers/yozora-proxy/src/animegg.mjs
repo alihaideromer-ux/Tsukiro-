@@ -29,6 +29,8 @@ async function fetchHtml(url, referer, signal) {
   const target = /^https?:\/\//i.test(url) ? url : new URL(url, BASE).toString();
   const parsed = new URL(target);
   if (parsed.origin !== BASE) throw new Error("AnimeGG request escaped the provider origin");
+  const path = parsed.pathname;
+  const cacheTtl = /^\\/series\\//i.test(path) ? 300 : (/^\\/embed\\//i.test(path) ? 180 : (/^\\/[^/]+-episode-\\d+/i.test(path) ? 60 : 0));
   const response = await fetch(target, {
     headers: {
       "User-Agent": UA,
@@ -36,6 +38,7 @@ async function fetchHtml(url, referer, signal) {
       "Accept-Language": "en-US,en;q=0.9",
       "Referer": referer || BASE + "/"
     },
+    ...(cacheTtl ? { cf: { cacheTtl, cacheEverything: true } } : {}),
     signal
   });
   const body = await response.text();
@@ -178,7 +181,7 @@ async function scrapeEpisode(ep, audio, signal) {
 }
 export async function resolveAnimeGG({ title, providerId, ep, type = "sub" }) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10500);
+  const timer = setTimeout(() => controller.abort(), 11500);
   try {
   const query = String(title || "").trim().slice(0, 160), episode = Number(ep);
   const audio = type === "dub" ? "dub" : "sub";
