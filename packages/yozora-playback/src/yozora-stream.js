@@ -524,7 +524,11 @@ StreamOrchestrator.prototype.resolveXanime=async function(sequence,reason){
 };
 StreamOrchestrator.prototype.resolveAnimeDunya=async function(sequence,reason){
   if(this.mode!=='sub')throw new Error('AnimeDunya supports Sub only.');
-  if(!this.selected.id&&!this.selected.malId)throw new Error('AnimeDunya requires an AniList or MAL identity.');
+  if(!this.selected.id&&!this.selected.malId){
+    var noIdentity=new Error('AnimeDunya skipped · no AniList or MAL identity is available for this title.');
+    noIdentity.providerNeutral=true;
+    throw noIdentity;
+  }
   this.onState('Checking AnimeDunya…','');
   this.onLog('Provider attempt 3/6 · AnimeDunya · '+(reason||'Xanime unavailable'));
   var malId=Number(this.selected.malId)||0;
@@ -660,7 +664,7 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
     if(!self.current(seq))return {stale:true};
     var error=new Error('All configured providers failed · '+failures.join(' · '));
     self.onState('All providers exhausted. No playable source was found.','bad');
-    self.onLog('Provider chain exhausted · MegaPlay → Xanime → AnimeGG → AniZone → AnimeParadise.');
+    self.onLog('Provider chain exhausted · MegaPlay → Xanime → AnimeDunya → AnimeGG → AniZone → AnimeParadise.');
     self.onError(error);
     return {error:error,failures:failures};
   })().finally(function(){
