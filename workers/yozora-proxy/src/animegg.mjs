@@ -25,7 +25,7 @@ function titleScore(query, candidate, slug) {
   const hits = words.filter(word => candidateWords.indexOf(word) !== -1).length;
   return Math.round(75 * hits / Math.max(words.length, 1));
 }
-async function fetchHtml(url, referer) {
+async function fetchHtml(url, referer, signal) {
   const target = /^https?:\/\//i.test(url) ? url : new URL(url, BASE).toString();
   const parsed = new URL(target);
   if (parsed.origin !== BASE) throw new Error("AnimeGG request escaped the provider origin");
@@ -55,10 +55,10 @@ function parseSearch(html) {
   }
   return results;
 }
-export async function searchAnimeGG(query) {
+export async function searchAnimeGG(query, signal) {
   const value = String(query || "").trim().slice(0, 120);
   if (value.length < 2) return { provider: "AnimeGG", results: [] };
-  const html = await fetchHtml("/search/?q=" + encodeURIComponent(value));
+  const ownController = signal ? null : new AbortController();\n  const timer = ownController ? setTimeout(() => ownController.abort(), 8500) : null;\n  let html;\n  try { html = await fetchHtml("/search/?q=" + encodeURIComponent(value), undefined, signal || ownController.signal); }\n  finally { if (timer) clearTimeout(timer); }
   const results = parseSearch(html).map(item => ({
     id: 0, malId: null, title: item.title, path: item.slug,
     provider: "AnimeGG", providerId: item.slug, score: titleScore(value, item.title, item.slug)
@@ -137,7 +137,7 @@ async function scrapeEpisode(ep, audio) {
   const failures = [];
   for (const tab of tabs) {
     try {
-      const embedHtml = await fetchHtml("/embed/" + encodeURIComponent(tab.embedId), BASE + "/");
+      const embedHtml = await fetchHtml("/embed/" + encodeURIComponent(tab.embedId), BASE + "/", signal);
       const candidates = parseVideoSources(embedHtml);
       let tabSources = 0;
       for (const candidate of candidates) {
@@ -168,25 +168,25 @@ async function scrapeEpisode(ep, audio) {
   }
   return sources;
 }
-export async function resolveAnimeGG({ title, providerId, ep, type = "sub" }) {
+export async function resolveAnimeGG({ title, providerId, ep, type = "sub" }) {\n  const controller = new AbortController();\n  const timer = setTimeout(() => controller.abort(), 10500);\n  try {
   const query = String(title || "").trim().slice(0, 160), episode = Number(ep);
   const audio = type === "dub" ? "dub" : "sub";
   if (!query || !Number.isSafeInteger(episode) || episode < 1) throw new Error("An anime title and valid episode number are required");
   let slug = String(providerId || "").trim();
   if (slug && !/^[a-z0-9-]{1,140}$/i.test(slug)) throw new Error("Invalid AnimeGG series ID");
   if (!slug) {
-    const found = await searchAnimeGG(query), ranked = found.results.slice().sort((a, b) => b.score - a.score);
+    const found = await searchAnimeGG(query, controller.signal), ranked = found.results.slice().sort((a, b) => b.score - a.score);
     if (!ranked.length || ranked[0].score < 65 || (ranked[1] && ranked[0].score - ranked[1].score < 8)) {
       throw new Error("AnimeGG could not find a confident series match");
     }
     slug = ranked[0].providerId;
   }
-  const seriesHtml = await fetchHtml("/series/" + encodeURIComponent(slug));
+  const seriesHtml = await fetchHtml("/series/" + encodeURIComponent(slug), undefined, controller.signal);
   const episodes = parseEpisodes(seriesHtml, slug), selected = episodes.find(item => item.number === episode);
   if (!selected) return { provider: "AnimeGG", found: true, available: false, reason: "episode_not_found" };
   if (audio === "sub" && !selected.hasSub) return { provider: "AnimeGG", found: true, available: false, reason: "sub_not_available" };
   if (audio === "dub" && !selected.hasDub) return { provider: "AnimeGG", found: true, available: false, reason: "dub_not_available" };
-  const sources = await scrapeEpisode(selected, audio);
+  const sources = await scrapeEpisode(selected, audio, controller.signal);
   if (!sources.length) throw new Error("AnimeGG returned no direct HLS or MP4 sources for episode " + episode);
   return { provider: "AnimeGG", found: true, available: true, title: selected.title || query, episode, type: audio, sources };
 }
