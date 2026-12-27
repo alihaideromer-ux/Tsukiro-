@@ -178,7 +178,7 @@ export async function resolveAniNeko({ title, providerId, ep, type = "sub" }) {
   if (!query || !Number.isFinite(episode) || episode <= 0) throw new Error("An anime title and valid episode number are required");
   if (audio === "dub") return { provider: "AniNeko", found: true, available: false, reason: "dub_not_supported" };
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort("AniNeko resolution timed out"), 14500);
+  const timer = setTimeout(() => controller.abort("AniNeko resolution timed out"), 10500);
   try {
     let path = String(providerId || "").trim();
     if (path && !/^\/watch\/[a-z0-9._~-]+\/?$/i.test(path)) throw new Error("Invalid AniNeko series ID");
