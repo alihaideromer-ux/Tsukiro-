@@ -1,0 +1,45 @@
+name: AniNeko Provider Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/yozora-playback/**"
+      - "workers/yozora-proxy/**"
+      - ".github/workflows/anineko-provider-tests.yml"
+  push:
+    branches: [anineko-provider-v1-main]
+    paths:
+      - "packages/yozora-playback/**"
+      - "workers/yozora-proxy/**"
+      - ".github/workflows/anineko-provider-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  engine-tests:
+    name: Engine tests · Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["13.14.0", "22"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Run Yozora engine tests
+        run: npm --prefix packages/yozora-playback test
+
+  proxy-tests:
+    name: Worker tests · Node 22
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run proxy unit tests
+        run: npm --prefix workers/yozora-proxy test
