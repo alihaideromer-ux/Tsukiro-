@@ -522,9 +522,25 @@ StreamOrchestrator.prototype.resolveXanime=async function(sequence,reason){
   if(!data.found&&(!Array.isArray(data.sources)||!data.sources.length))throw new Error(data.message||'Xanime did not find this episode.');
   return this.publishSources(this.normalizeSources(data,'Xanime','https://xanime.me/'),'Xanime',sequence);
 };
+StreamOrchestrator.prototype.resolveAnimeDunya=async function(sequence,reason){
+  if(this.mode!=='sub')throw new Error('AnimeDunya supports Sub only.');
+  if(!this.selected.id&&!this.selected.malId)throw new Error('AnimeDunya requires an AniList or MAL identity.');
+  this.onState('Checking AnimeDunya…','');
+  this.onLog('Provider attempt 3/6 · AnimeDunya · '+(reason||'Xanime unavailable'));
+  var q=new URLSearchParams({
+    anilistId:String(this.selected.id||''),
+    malId:String(this.selected.malId||''),
+    ep:String(this.episode),
+    type:'sub'
+  });
+  var data=await this.requestJson('/provider/animedunya?'+q.toString(),'AnimeDunya provider',30000);
+  if(!this.current(sequence))return {stale:true};
+  if(!data.found||!data.available)throw new Error(data.error||data.message||'AnimeDunya has no playable Sub episode.');
+  return this.publishSources(this.normalizeSources(data,'AnimeDunya','https://anime-dunya.com/'),'AnimeDunya',sequence);
+};
 StreamOrchestrator.prototype.resolveAnimeGG=async function(sequence,reason){
   this.onState('Checking AnimeGG…','');
-  this.onLog('Provider attempt 3/5 · AnimeGG · '+(reason||'Xanime unavailable'));
+  this.onLog('Provider attempt 4/6 · AnimeGG · '+(reason||'Xanime unavailable'));
   var animeGGId=this.selected.providerIds&&this.selected.providerIds.animegg||
     (String(this.selected.provider||'').toLowerCase()==='animegg'?this.selected.providerId:'');
   if(animeGGId)this.onLog('AnimeGG identity fast path · reusing its provider-specific series slug · skipping catalogue search.');
@@ -537,7 +553,7 @@ StreamOrchestrator.prototype.resolveAnimeGG=async function(sequence,reason){
 StreamOrchestrator.prototype.resolveAniZone=async function(sequence,reason){
   if(this.mode!=='sub')throw new Error('AniZone supports Sub only.');
   this.onState('Checking AniZone…','');
-  this.onLog('Provider attempt 4/5 · AniZone · '+(reason||'Xanime unavailable'));
+  this.onLog('Provider attempt 5/6 · AniZone · '+(reason||'Xanime unavailable'));
   var aniZoneId=this.selected.providerIds&&this.selected.providerIds.anizone||
     (String(this.selected.provider||'').toLowerCase()==='anizone'?this.selected.providerId:'');
   if(aniZoneId)this.onLog('AniZone identity fast path · reusing selected provider series slug · skipping catalogue search.');
@@ -556,7 +572,7 @@ StreamOrchestrator.prototype.resolveAniZone=async function(sequence,reason){
 StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason){
   if(this.mode!=='sub')throw new Error('AnimeParadise supports Sub only.');
   this.onState('Checking AnimeParadise…','');
-  this.onLog('Provider attempt 5/5 · AnimeParadise · '+(reason||'AnimeGG unavailable'));
+  this.onLog('Provider attempt 6/6 · AnimeParadise · '+(reason||'AnimeGG unavailable'));
   var animeParadiseId=this.selected.animeParadiseId||
     (this.selected.providerIds&&this.selected.providerIds.animeparadise)||
     (String(this.selected.provider||'').toLowerCase()==='animeparadise'?this.selected.providerId:'');
@@ -567,7 +583,7 @@ StreamOrchestrator.prototype.resolveAnimeParadise=async function(sequence,reason
   if(!data.found||!data.available)throw new Error(data.message||'AnimeParadise has no playable episode.');
   return this.publishSources(this.normalizeSources(data,'AnimeParadise','https://animeparadise.moe/'),'AnimeParadise',sequence);
 };
-StreamOrchestrator.prototype.providerOrder=['MegaPlay','Xanime','AnimeGG','AniZone','AnimeParadise'];
+StreamOrchestrator.prototype.providerOrder=['MegaPlay','Xanime','AnimeDunya','AnimeGG','AniZone','AnimeParadise'];
 StreamOrchestrator.prototype.resolveNextProvider=function(reason){
   if(this.providerResolutionPromise)return this.providerResolutionPromise;
   var self=this;
@@ -592,6 +608,7 @@ StreamOrchestrator.prototype.resolveNextProvider=function(reason){
       try{
         if(provider==='MegaPlay')result=await self.resolveMegaPlay(seq,reason);
         else if(provider==='Xanime')result=await self.resolveXanime(seq,reason);
+        else if(provider==='AnimeDunya')result=await self.resolveAnimeDunya(seq,reason);
         else if(provider==='AnimeGG')result=await self.resolveAnimeGG(seq,reason);
         else if(provider==='AniZone')result=await self.resolveAniZone(seq,reason);
         else result=await self.resolveAnimeParadise(seq,reason);
