@@ -11,6 +11,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Probe ReAnime episode and watch endpoints
+        continue-on-error: true
+        run: |
+          for path in "/api/v1/anime/frieren-beyond-journey-s-end-yw2a3j" "/api/v1/anime/frieren-beyond-journey-s-end-yw2a3j/episodes?limit=5" "/api/watch/frieren-beyond-journey-s-end-yw2a3j/1" "/api/flix/154587/1"; do
+            echo "ReAnime $path"
+            code=$(curl -sS -L --max-time 7 -o /tmp/reanime-detail.json -w "%{http_code}" -H "Accept: application/json" -H "User-Agent: Mozilla/5.0" "https://reanime.to$path" || true)
+            echo "HTTP $code"
+            if [ -s /tmp/reanime-detail.json ]; then
+              node -e 'const fs=require("fs"); try { const x=JSON.parse(fs.readFileSync("/tmp/reanime-detail.json","utf8")); console.log("keys:",Object.keys(x),"data keys:",x.data&&Object.keys(x.data),"results:",Array.isArray(x.results)?x.results.length:undefined,"episodes:",Array.isArray(x.data)?x.data.length:Array.isArray(x.episodes)?x.episodes.length:undefined,"links:",Array.isArray(x.episode_links)?x.episode_links.slice(0,3).map(y=>({serverName:y.serverName,dataType:y.dataType,hasLink:!!y.dataLink})):undefined,"servers:",Array.isArray(x.servers)?x.servers.slice(0,3).map(y=>({serverName:y.serverName,dataType:y.dataType,hasLink:!!y.dataLink})):undefined); } catch(e) { console.log(fs.readFileSync("/tmp/reanime-detail.json","utf8").slice(0,400)); }'
+            fi
+          done
       - name: Probe ReAnime and Pahenime APIs
         continue-on-error: true
         run: |
