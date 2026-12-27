@@ -315,6 +315,7 @@ async function runOrchestratorTests(){
     if(url.indexOf('/provider/megaplay?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:false,available:false,message:'No MegaPlay mapping'});}};
     if(url.indexOf('/provider/anime-identity?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({results:[]});}};
     if(url.indexOf('/provider/xanime?')!==-1)return {ok:false,status:502,text:async function(){return JSON.stringify({error:'No Xanime match'});}};
+    if(url.indexOf('/provider/anineko?')!==-1||url.indexOf('/provider/anizone?')!==-1)return {ok:false,status:502,text:async function(){return JSON.stringify({error:'AniNeko/AniZone unavailable'});}};
     if(url.indexOf('/provider/animeparadise?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://ap.test/master.m3u8'}]});}};
     throw new Error('Unexpected request '+url);
   },onSources:function(sources){fallbackPublished.push(sources);}});
@@ -397,6 +398,7 @@ async function runOrchestratorTests(){
     recoveryCalls.push(url);
     if(url.indexOf('/provider/megaplay?')!==-1)return {ok:false,status:503,text:async function(){return JSON.stringify({error:'MegaPlay temporarily unavailable'});}};
     if(url.indexOf('/provider/xanime?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,sources:[{url:'https://xanime.test/recovered-session.m3u8'}]});}};
+    if(url.indexOf('/provider/anineko?')!==-1)return {ok:false,status:502,text:async function(){return JSON.stringify({error:'AniNeko temporarily unavailable'});}};
     if(url.indexOf('/provider/anizone?')!==-1)return {ok:false,status:502,text:async function(){return JSON.stringify({error:'AniZone temporarily unavailable'});}};
     if(url.indexOf('/provider/animeparadise?')!==-1)return {ok:true,status:200,text:async function(){return JSON.stringify({found:true,available:true,sources:[{url:'https://ap.test/after-restore.m3u8'}]});}};
     if(url.indexOf('/provider/anime-search?')!==-1||url.indexOf('/provider/anizone-search?')!==-1||url.indexOf('/provider/animeparadise-search?')!==-1||url.indexOf('/provider/anime-identity?')!==-1||url.indexOf('/provider/anilist-search?')!==-1)throw new Error('title discovery must not run before remaining saved-identity providers are attempted');
