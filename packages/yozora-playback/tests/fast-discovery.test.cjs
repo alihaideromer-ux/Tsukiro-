@@ -44,7 +44,7 @@ async function run() {
     requested.slice().sort(),
     [
       '/provider/anime-search',
-      '/provider/animegg-search',
+      '/provider/anineko-search',
       '/provider/anizone-search',
       '/provider/animeparadise-search',
       '/provider/anime-identity',
