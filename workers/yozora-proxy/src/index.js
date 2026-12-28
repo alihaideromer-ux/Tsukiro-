@@ -3,6 +3,7 @@ import { resolveXanime, unpackRecords } from "./xanime.mjs";
 import { resolveAnimeParadise, searchAnimeParadise } from "./animeparadise.mjs";
 import { resolveAniZone, searchAniZone } from "./anizone.mjs";
 import { resolveAnimeGG, searchAnimeGG } from "./animegg.mjs";
+import { resolveAniNeko, searchAniNeko } from "./anineko.mjs";
 import { resolveMegaPlay } from "./megaplay.mjs";
 import { searchAniListIdentity } from "./kitsu-identity.mjs";
 import { isAllowedHost } from "./proxy-policy.mjs";
@@ -188,6 +189,27 @@ async function handle(request, env) {
       return Response.json(result, { headers: cors });
     } catch (error) {
       return Response.json({ provider: "AnimeGG", error: error?.message || "AnimeGG lookup failed" }, { status: 502, headers: cors });
+    }
+  }
+  if (url.pathname === "/provider/anineko-search" && request.method === "GET") {
+    try {
+      const result = await searchAniNeko(url.searchParams.get("q") || "");
+      return Response.json(result, { headers: cors });
+    } catch (error) {
+      return Response.json({ provider: "AniNeko", error: error?.message || "AniNeko search failed" }, { status: 502, headers: cors });
+    }
+  }
+  if (url.pathname === "/provider/anineko" && request.method === "GET") {
+    try {
+      const result = await resolveAniNeko({
+        title: url.searchParams.get("title"),
+        providerId: url.searchParams.get("providerId"),
+        ep: url.searchParams.get("ep"),
+        type: url.searchParams.get("type") || "sub"
+      });
+      return Response.json(result, { headers: cors });
+    } catch (error) {
+      return Response.json({ provider: "AniNeko", error: error?.message || "AniNeko lookup failed" }, { status: 502, headers: cors });
     }
   }
   if (url.pathname === "/provider/anizone-search" && request.method === "GET") {
