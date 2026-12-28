@@ -42,7 +42,7 @@ export async function searchAnimeParadise(title) {
   const query = String(title || "").trim().slice(0, 160);
   if (!query) return { provider: "AnimeParadise", results: [] };
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), 8500);
   try {
     const search = await fetchJson(API_BASE + "/search?q=" + encodeURIComponent(query) + "&limit=20", controller.signal);
     const requested = normalize(query);
@@ -80,7 +80,7 @@ export async function resolveAnimeParadise({ title, ep, type = "sub", providerId
     throw new Error("AnimeParadise currently provides Sub only; Dub is not available through this provider.");
   }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
+  const timer = setTimeout(() => controller.abort(), 10500);
   try {
     let anime;
     const directProviderId = String(providerId || "").trim();

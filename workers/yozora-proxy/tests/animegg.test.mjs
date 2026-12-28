@@ -6,7 +6,7 @@ const calls = [];
 const fixtures = {
   "/search/?q=Frieren": "<a class=\"item mse\" href=\"/series/frieren\"><strong>Frieren: Beyond Journey's End</strong></a>",
   "/series/frieren": "<li><a class=\"anm_det_pop\" href=\"/watch/frieren-episode-1\"><strong>Episode 1</strong></a><i class=\"anititle\">The Beginning</i><span class=\"btn-subbed\"></span></li>",
-  "/watch/frieren-episode-1": "<a data-toggle=\"tab\" data-id=\"embed-1\" data-mirror=\"Main\" data-version=\"subbed\"></a>",
+  "/watch/frieren-episode-1": "<a data-toggle=\"tab\" data-id=\"embed-1\" data-mirror=\"Main\" data-version=\"subbed\"></a><a data-toggle=\"tab\" data-id=\"embed-temporary-failure\" data-mirror=\"Backup\" data-version=\"subbed\"></a>",
   "/embed/embed-1": "var videoSources = [{label:'1080p',file:'https://cdn.animegg.org/master.m3u8'}];",
   "/series/frieren-dub": "<title>Frieren Dubbed - AnimeGG</title><li><a class=\"anm_det_pop\" href=\"/watch/frieren-dub-episode-1\"><strong>Episode 1</strong></a><i class=\"anititle\">The Beginning</i></li>",
   "/watch/frieren-dub-episode-1": "<a data-toggle=\"tab\" data-id=\"embed-dub\" data-mirror=\"Dub Server\" data-version=\"dubbed\"></a>",

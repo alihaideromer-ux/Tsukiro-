@@ -47,7 +47,7 @@ button.secondary{border:1px solid var(--line);background:#19191e;color:#fff;bord
 </div>
 <section class="panel">
 <h2>Episode source</h2>
-<div class="row"><button class="action" id="sub">Find Sub</button><button class="secondary" id="dub">Find Dub</button><button class="secondary" id="retry">Retry lookup</button><button class="secondary" id="alternate">Next provider</button></div>
+<div class="row"><button class="action" id="sub">Find Sub</button><button class="secondary" id="dub">Find Dub</button><button class="secondary" id="retry">Retry current provider</button><button class="secondary" id="alternate">Next provider</button></div><div class="row"><label>Provider <select id="providerChoice"><option value="MegaPlay">MegaPlay</option><option value="Xanime">Xanime</option><option value="AnimeGG">AnimeGG</option><option value="AniZone">AniZone</option><option value="AnimeParadise">AnimeParadise</option></select></label><button class="secondary" id="tryProvider" type="button">Try selected provider</button></div>
 <div class="status" id="status" role="status">Starting player…</div>
 <div class="source-list" id="sources"></div>
 <div class="note" id="matchNote">Playback order: MegaPlay → Xanime → AnimeParadise.</div><div class="note" id="discoveryNote">Title discovery: Xanime, AnimeParadise, Kitsu and AniList are searched in parallel. This does not determine playback order.</div>
@@ -222,8 +222,9 @@ $('speed').addEventListener('change',function(){ player.getVideo().playbackRate=
 $('sub').disabled=true;$('dub').disabled=true;
 $('sub').addEventListener('click',function(){if(!selected){status('Title search has not completed. Retry the title search first.','bad');return;}mode='sub';resolve();});
 $('dub').addEventListener('click',function(){if(!selected){status('Title search has not completed. Retry the title search first.','bad');return;}mode='dub';resolve();});
-$('retry').addEventListener('click',function(){if(selected)resolve();else searchTitles($('search').value||title,false);});
+$('retry').addEventListener('click',function(){if(selected){beginPlaybackTiming(selected.title+' · retry '+(stream.activeProvider||'provider'));stream.setMode(mode);stream.retryLookup();}else searchTitles($('search').value||title,false);});
 $('alternate').addEventListener('click',function(){resolveAlternate();});
+$('tryProvider').addEventListener('click',function(){if(!selected){status('Select a title match before choosing a provider.','bad');return;}var provider=$('providerChoice').value;beginPlaybackTiming(selected.title+' · '+provider+' manual selection');stream.setMode(mode);stream.resolveProvider(provider,'manual provider selection');});
 $('searchBtn').addEventListener('click',function(){searchTitles($('search').value,false);});
  $('directMegaPlay').addEventListener('click',searchMegaPlayDirect);
 $('search').addEventListener('keydown',function(e){if(e.key==='Enter')searchTitles(this.value,false);});
