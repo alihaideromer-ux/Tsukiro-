@@ -1,6 +1,6 @@
 # WR-4 Implementation Plan — Tsukiro Host Adapter
 
-**Status:** Host audit, isolated adapter and version panel implemented; Yozora Runtime 0.1.1 / Loader 1.1.0 published to staging; user confirmed fixture streaming, version-panel visibility and Sub/Dub; catalogue identity drift fix and stale-navigation regression coverage added; CI passed on Node 13.14.0 and Node 22 in run 53073545240; browser confirmation pending; remaining interactive regression and watch-page cutover remain gated  
+**Status:** Isolated host adapter and staging fixture implemented; user-confirmed staging connection, Runtime version panel, streaming playback, Sub/Dub, episode navigation, and resume during episode navigation; latest full CI passed on Node 13.14.0 and Node 22; remaining browser acceptance is refresh/re-entry persistence, completion cleanup, provider fallback, playback controls, and offline/error recovery; live Watch Page cutover remains gated  
 **Date:** 2027-01-01  
 **Branch:** feat/yozora-watch-runtime-host-adapter-v1  
 **Base:** yozora-watch-runtime-architecture-v1  
@@ -177,3 +177,13 @@ The documentation/status refresh was checked by Unified system tests run [531209
 ## Additional browser acceptance — 2027-01-01
 
 The user has now confirmed that resume works during episode navigation in the latest staging host-adapter fixture. This closes the episode-navigation resume check. It does not yet verify Continue Watching restoration after refresh/re-entry, durable progress persistence across a fresh session, or completion cleanup.
+
+
+## WR-4 acceptance refresh — 2027-01-01
+
+- Current PR: [Tsukiro PR #18](https://github.com/alihaideromer-ux/Tsukiro-/pull/18), branch `feat/yozora-watch-runtime-host-adapter-v1`, head `f0b582dde605e761aad464a88f7200bf627429f1`.
+- Current Cloudflare Pages branch preview deployed successfully for this head: https://feat-yozora-watch-runtime-ho.tsukiro-pr-preview.pages.dev/examples/watch-runtime-host-adapter-fixture.html (deployment `e2e8b72b-9775-4d0e-8845-6b7e8e29fa42`). This is a newer deployment than the previously user-confirmed `0a5d037e` preview; do not treat the new deployment as browser-accepted until the user verifies it.
+- Latest unified CI run [53122251382](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53122251382) passed all five jobs: host adapter on Node 13.14.0 and Node 22, playback engine on both Node versions, and proxy-worker.
+- Existing user-confirmed behavior remains: staging Runtime/version panel, streaming playback, Sub/Dub, episode navigation, and resume during episode navigation. The latter is distinct from refresh/re-entry persistence.
+- Remaining browser acceptance: (1) refresh/re-entry restores the saved Continue Watching position and progress, (2) completion removes the saved item at the established completion threshold, (3) provider fallback works, (4) quality/audio/subtitle/speed controls work, and (5) offline/upstream error states recover or fail visibly without leaving stale player state.
+- The current fixture uses a bounded test resolver; it does not establish integration with Tsukiro's live catalogue resolver. `watch.html` and `yozora-config.js` remain unchanged. PR #18 remains draft/open/unmerged. No stable promotion, production routing, live Watch Page migration, HLS Proxy change, Lab change, or Android change is included or authorized.
