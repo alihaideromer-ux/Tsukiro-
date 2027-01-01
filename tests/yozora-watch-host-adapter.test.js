@@ -58,6 +58,7 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   var storage=makeStorage([{key:'100_1_2',tmdbId:'100',title:'Frieren',season:1,episode:2,position:31,duration:100,updatedAt:1}]);
   var target=makeTarget();
   var host=await h.adapter.mount({target:target,runtimeConfig:config(),storage:storage});
+  await assert.rejects(h.adapter.mount({target:target,runtimeConfig:config(),storage:storage}),/already mounted/);
   var mounted=h.getMountOptions();
   assert.ok(mounted);
   assert.strictEqual(mounted.channel,'staging');
