@@ -16,7 +16,7 @@
 </head>
 <body>
 <p class="note">WR-4 candidate host fixture. This exercises the isolated Tsukiro adapter against the Yozora staging Runtime. It does not replace watch.html. Bootstrap integrity metadata is fetched from the same distribution origin for this diagnostic fixture only; a real host deployment must pin the SHA-384 value in reviewed configuration.</p>
-<p class="note">Yozora Runtime 0.1.1 / Loader 1.1.0 is published to the staging distribution Worker. This fixture must still prove that the Tsukiro adapter can load that channel, mount the Runtime, and display its version panel. Progress events write to this preview origin's existing Continue Watching storage key.</p>
+<p class="note">Yozora Runtime 0.1.1 / Loader 1.1.0 is published to the staging distribution Worker. Streaming through this Tsukiro host-adapter fixture has been user-confirmed. Check the Runtime version panel and continue with the remaining host-integration regression checks. Progress events write to this preview origin's existing Continue Watching storage key.</p>
 <p id="fixture-status" role="status" aria-live="polite">Preparing the Yozora host adapter…</p>
 <main id="yozora-watch-root"></main>
 <pre id="fixture-events" aria-label="Runtime event log"></pre>
@@ -59,7 +59,7 @@ fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json',{cache:'no-store',credenti
     },
     search:location.search||'?title=Frieren%3A%20Beyond%20Journey%27s%20End&season=1&episode=1&anilistId=154587&malId=52991',
     onEvent:function(event){
-      if(event.type==='runtime.ready')status.textContent='Yozora Runtime mounted through Tsukiro host adapter. Check version panel, discovery and playback.';
+      if(event.type==='runtime.ready')status.textContent='Yozora Runtime mounted through Tsukiro host adapter. Streaming is user-confirmed; inspect version metadata and continue host regression checks.';
       if(event.type==='runtime.error')status.textContent='Runtime reported an error · '+event.data.message;
       if(event.type==='playback.progress')log('PROGRESS · '+Math.floor(event.data.position)+' / '+Math.floor(event.data.duration));
       else log(event.type+' · '+JSON.stringify(event.data||{}));
