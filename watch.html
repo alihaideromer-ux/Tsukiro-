@@ -795,22 +795,29 @@ function aniRequest(vars){
  var attempt=0;
  function run(){
   attempt++;
-  return fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:ANILIST_SEASON_QUERY,variables:vars})})
-   .then(function(r){
-    if(!r.ok){
-     var retryable=r.status===429||r.status===408||r.status>=500;
-     var error=new Error("AniList HTTP "+r.status);
-     error.retryable=retryable;
-     var wait=r.headers&&r.headers.get("Retry-After");
-     error.retryAfter=wait&&Number(wait)>0?Math.min(5000,Number(wait)*1000):Math.min(2400,450*Math.pow(2,attempt-1));
-     throw error;
-    }
-    return r.json();
-   })
-   .then(function(j){
+  var query=ANILIST_SEASON_QUERY;
+  var getUrl="https://graphql.anilist.co?query="+encodeURIComponent(query)+"&variables="+encodeURIComponent(JSON.stringify(vars));
+  function parse(response){
+   if(!response.ok){
+    var retryable=response.status===429||response.status===408||response.status>=500;
+    var error=new Error("AniList HTTP "+response.status);
+    error.retryable=retryable;
+    var wait=response.headers&&response.headers.get("Retry-After");
+    error.retryAfter=wait&&Number(wait)>0?Math.min(5000,Number(wait)*1000):Math.min(2400,450*Math.pow(2,attempt-1));
+    throw error;
+   }
+   return response.json().then(function(j){
     if(j.errors&&j.errors.length)throw new Error(j.errors[0].message||"AniList query failed");
     if(!j.data||!j.data.Media)throw new Error("AniList could not identify this anime");
     return j.data.Media;
+   });
+  }
+  return fetch(getUrl,{method:"GET",headers:{"Accept":"application/json"},mode:"cors",credentials:"omit",cache:"no-store"})
+   .then(parse)
+   .catch(function(getError){
+    if(getError&&getError.retryable)throw getError;
+    if(getError&&getError.name!=="TypeError"&& !/failed to fetch|network|load failed/i.test(getError.message||""))throw getError;
+    return fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:query,variables:vars}),mode:"cors",credentials:"omit",cache:"no-store"}).then(parse);
    })
    .catch(function(error){
     if(attempt<3&&(error.retryable||error.name==="TypeError"||/network|fetch/i.test(error.message||""))){
