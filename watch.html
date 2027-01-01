@@ -931,6 +931,7 @@ function searchMegaPlayDirect(){
 }
 function resolve(){
   if(!stream||!selected){status('Search and select a valid anime title first.','bad');return Promise.resolve();}
+  $('sub').disabled=false;$('dub').disabled=false;
   beginPlaybackTiming(selected.title+' · '+mode);
   stream.setMode(mode);
   return stream.resolve();
