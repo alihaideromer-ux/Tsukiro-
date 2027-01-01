@@ -1,6 +1,6 @@
 # WR-4 Implementation Plan — Tsukiro Host Adapter
 
-**Status:** Host audit and WR-4 plan complete; isolated host adapter module and tests added; Yozora channel-owned Worker configuration and resume event are in Yozora PR #46; live fixture and watch-page cutover remain gated  
+**Status:** Host audit and WR-4 plan complete; isolated host adapter module and tests added; Yozora channel-owned Worker configuration is merged into the WR-3 feature branch and Runtime 0.1.1 is tagged but not yet published; live fixture and watch-page cutover remain gated  
 **Date:** 2027-01-01  
 **Branch:** feat/yozora-watch-runtime-host-adapter-v1  
 **Base:** yozora-watch-runtime-architecture-v1  
@@ -45,7 +45,7 @@ The current page therefore still duplicates the responsibilities that WR-2 moved
 
 ### Configuration boundary
 
-The host must not choose providers, provider order, resolver URLs, individual source URLs, vendor script URLs or Runtime asset paths. Runtime channel and release origin are deployment configuration. The Runtime's required Worker/proxy configuration must be supplied through a Yozora-owned, validated configuration contract rather than being reimplemented in watch.html. Yozora PR #46 (https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/46) implements the channel-owned Worker configuration and allowlist validation. It remains draft/unmerged and Runtime 0.1.1 is not yet published to staging; the host adapter must not be mounted against the current 0.1.0 channel until the compatible release is published.
+The host must not choose providers, provider order, resolver URLs, individual source URLs, vendor script URLs or Runtime asset paths. Runtime channel and release origin are deployment configuration. The Runtime's required Worker/proxy configuration must be supplied through a Yozora-owned, validated configuration contract rather than being reimplemented in watch.html. Yozora PR #46 (https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/46) was squash-merged into the WR-3 feature branch. Runtime 0.1.1 is tagged as `yozora-runtime-v0.1.1` but is not yet published to staging; the host adapter must not be mounted against the current 0.1.0 channel until the compatible release is published.
 
 ## Implementation sequence
 
@@ -101,7 +101,7 @@ This branch may implement and test the isolated adapter and fixture. Do not repl
 
 ## Cross-repository dependency — 2027-01-01
 
-The host audit found that Runtime 0.1.0 requires workerBase at mount time. The consumer must not supply this infrastructure setting. Yozora PR #46 adds channel-owned Worker configuration, validates the staging/stable endpoint boundary, and prepares Runtime 0.1.1 / loader 1.1.0. Its full Node 13.14, Node 22 and Worker CI passed in run 53063212154. The PR remains draft/unmerged and the compatible staging release has not been published. The adapter and candidate fixture are implemented in isolation; the latest full Tsukiro CI run 53063797391 passed on Node 13.14.0 and Node 22. The Vercel preview is currently rate-limited for 24 hours, so no live candidate preview is available. The fixture cannot mount until Runtime 0.1.1 / Loader 1.1.0 is published to staging. Until then, the existing Tsukiro watch page and configuration remain unchanged.
+The host audit found that Runtime 0.1.0 requires workerBase at mount time. The consumer must not supply this infrastructure setting. Yozora PR #46 was squash-merged into the WR-3 feature branch at `c748081dd636146e7011dd81f668e28dd60fce3f`; Runtime 0.1.1 / Loader 1.1.0 is prepared and CI-verified. The tag `yozora-runtime-v0.1.1` now exists at `bc13743680ec5e5cf4c9ccba2d08705165888b74`, but the release has not yet been published to staging. The adapter and candidate fixture are implemented in isolation; Tsukiro CI run 53063797391 passed on Node 13.14.0 and Node 22. The Vercel preview was rate-limited, so no live candidate preview is available. The fixture cannot mount until Runtime 0.1.1 / Loader 1.1.0 is published to staging. Until then, the existing Tsukiro watch page and configuration remain unchanged.
 
 
 ## Initial adapter implementation — 2027-01-01
@@ -112,3 +112,10 @@ Added the isolated host adapter and focused tests without editing watch.html or 
 ## Candidate host fixture — 2027-01-01
 
 Added examples/watch-runtime-host-adapter-fixture.html. It loads the isolated adapter, fetches the staging loader integrity metadata, and attempts a mount through the staging channel without passing workerBase or proxyBase from Tsukiro. It uses the existing route parameter names and exercises normalized host events. The fixture is intentionally diagnostic: same-origin integrity metadata is not a production trust anchor, and the live watch.html remains unchanged. The fixture cannot mount successfully against the currently deployed Runtime 0.1.0 / Loader 1.0.0; it requires the Runtime 0.1.1 / Loader 1.1.0 release from Yozora PR #46 to be published to staging.
+
+
+## Release-loader hardening dependency — 2027-01-01
+
+The Yozora WR-3 loader audit found that a channel pointer could omit its Worker configuration while a caller-supplied endpoint remained in the loader options. Loader 1.1.0 now requires the Yozora-owned `engine` configuration in the channel pointer and rejects missing configuration before loading release assets. The WR-3 branch head `295ebd268477af0a39d0b30101bbd2a836f5d469` passed Node 13.14.0, Node 22 and Worker CI in run [53067182929](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53067182929). This hardening does not require a Tsukiro adapter API change: the adapter already passes only `channel`, `manifestUrl` and host context to the loader, and does not pass `workerBase` or `proxyBase`.
+
+The tag `yozora-runtime-v0.1.1` points to the Runtime release source commit `bc13743680ec5e5cf4c9ccba2d08705165888b74`; the current WR-3 workflow packages the shared Loader 1.1.0 bootstrap from its release branch, so the post-tag loader validation fix is included in the bootstrap produced by that workflow. Staging publication remains pending. No Tsukiro watch-page cutover or production deployment is authorized.
