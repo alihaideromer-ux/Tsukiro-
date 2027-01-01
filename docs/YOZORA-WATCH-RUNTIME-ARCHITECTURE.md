@@ -238,3 +238,8 @@ Runtime `updateContext()` rebuilds the player/stream and its default lifecycle a
 ## Episode navigation discovery reuse — 2027-01-01
 
 The host adapter first checks the Runtime's current discovery results after an episode context update. The Runtime preserves the previously selected provider identity across same-series episode changes, so the adapter can select that carried result and call `resolve()` directly. It performs title discovery only when the selected result is unavailable. This removes a redundant multi-source catalogue lookup from the common Next/Previous path while preserving a safe fallback. Automated coverage verifies that a previously selected title is reused and no second title search is issued during navigation.
+
+
+## Latest WR-4 staging status — 2027-01-01
+
+The isolated host-adapter fixture is deployed at https://be2f2d7c.tsukiro-pr-preview.pages.dev/examples/watch-runtime-host-adapter-fixture.html. The user confirmed that the latest Runtime version is displayed and episode navigation works normally; streaming playback and Sub/Dub had been confirmed earlier in the fixture. Tsukiro CI run [53120460497](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53120460497) passed all five jobs on Node 13.14.0/22 plus proxy-worker tests. Continue Watching resume/progress browser round-trip and the broader controls/provider-fallback/error matrix remain pending. The live Watch Page remains unchanged; no merge, production routing, stable promotion or Android changes are included.
