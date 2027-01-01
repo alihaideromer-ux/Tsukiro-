@@ -376,3 +376,8 @@ The final reported Unified system CI run for branch head `eacb916c26fccf2286c31d
 - Real Tsukiro Watch Page integration, live catalogue resolver, and production Continue Watching integration: separate future scope, not part of this fixture acceptance.
 
 The WR-4 staging fixture's tested playback/resume acceptance is therefore complete. The offline/upstream recovery check may remain as a separate optional fixture regression; it does not reopen the now-confirmed refresh-resume gate. PR #18 remains draft/open/unmerged. No changes were made to `watch.html`, `yozora-config.js`, production routing, stable promotion, HLS Proxy, Lab or Android.
+
+
+## 2027-01-01 — WR-4 fixture automatic title-selection diagnosis
+
+The fixture's title-page auto-start previously called `runtime.search(title)` without Runtime auto-selection and immediately compared only the result's display title to the catalogue title. This returned an early/partial discovery result and rejected valid identity matches whose display title was romaji/native while the catalogue title was English (for example, The Detective Is Already Dead Season 2 / Tantei wa mou, Shindeiru. Season 2). The fixture now calls `runtime.search(title, {autoSelect:true, waitForAll:true})`, lets Runtime apply its confidence and ambiguity rules, maps the selected identity back to the selectable result by AniList/MAL/provider ID or shared title aliases, prepares resume, then selects and resolves the episode. Diagnostics now distinguish possible results from a Runtime-confidence-approved selection and log candidate aliases/score/provider. Regression assertions added. Scope is fixture only; real Watch Page PR #19 is not modified by this change. Browser playback acceptance and CI are pending.
