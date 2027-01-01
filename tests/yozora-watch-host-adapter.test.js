@@ -55,7 +55,10 @@ assert.ok(fixture.indexOf('history.replaceState')>=0,'fixture must keep its cano
 assert.ok(fixture.indexOf('persistFixtureRoute(route)')>=0,'episode navigation must persist the updated fixture route');
 assert.ok(fixture.indexOf("fixtureEntryParams.get('source')==='title-page'")>=0,'episode route persistence must retain title-page auto-start mode for refresh');
 assert.ok(fixture.indexOf("fixtureEntryParams.get('source')!=='title-page'")>=0,'automatic playback must be limited to title-page fixture handoffs');
-assert.ok(fixture.indexOf('runtime.search(title,{autoSelect:true,waitForAll:true})')>=0,'fixture handoff must use Runtime confidence selection and wait for complete discovery rather than stopping at the first partial result');
+assert.ok(fixture.indexOf('runtime.search(title,{autoSelect:true,waitForAll:true})')>=0,'fixture must retain complete Runtime confidence discovery as a name-only fallback');
+assert.ok(fixture.indexOf("var anilistId=Number(fixtureEntryParams.get('anilistId'))||0;")>=0,'fixture must use the canonical AniList ID already handed off by the title page');
+assert.ok(fixture.indexOf("runtime.stream.select(directItem)")>=0,'fixture must mirror the Lab fast path by selecting the handed-off AniList identity directly');
+assert.ok(fixture.indexOf("without title discovery")>=0,'fixture must log that the direct identity path skips redundant title discovery');
 assert.ok(fixture.indexOf('function fixtureTitleAliases(item)')>=0,'fixture must recognize English, romaji, native and alternate title aliases');
 assert.ok(fixture.indexOf('function sameFixtureIdentity(candidate,item)')>=0,'fixture must map Runtime selection by AniList/MAL/provider identity');
 assert.ok(fixture.indexOf('var rawResults=Array.isArray(runtime.results)?runtime.results:[];')>=0,'fixture must map the confidence-selected Runtime identity against the full raw result list, not display-only results');
