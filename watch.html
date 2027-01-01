@@ -883,6 +883,16 @@ c.addEventListener("touchmove",function(e){e.preventDefault();var ny=e.touches[0
 v=d/Math.max(8,e.timeStamp-t);y=ny;t=e.timeStamp;set(top+d)},{passive:false});
 c.addEventListener("touchend",function(e){if(stopped&&!moved)e.preventDefault();if(!moved||e.timeStamp-t>80)return;var last=performance.now();
 (function go(now){var dt=Math.max(0,now-last);last=now;var before=top;set(top+v*dt);v*=Math.pow(.996,dt);raf=Math.abs(v)>.03&&(dt===0||top!==before)?requestAnimationFrame(go):0})(last)})})();</script>
+<style id="dawn-watch-only">
+/* This file is the dedicated Tsukiro watch page, not the full Dawn demo app. */
+body > section#home,
+body > section#browse,
+body > section#library,
+body > section#series,
+body > section#studio,
+body > #tab { display:none !important; }
+body > section#watch { display:block !important; }
+</style>
 <style>
 .yozora-player-mount{width:100%;height:100%;min-height:220px;position:relative}
 #playerMount video{width:100%;height:100%;object-fit:contain}
