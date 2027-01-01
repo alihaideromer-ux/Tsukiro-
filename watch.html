@@ -1055,7 +1055,7 @@ async function loadTmdbEpisodeMetadata(){
    var search=await tmdbRequest('search/tv?include_adult=false&query='+encodeURIComponent(title));
    var results=search.results||[];
    var match=results.find(function(item){return (item.genre_ids||[]).indexOf(16)!==-1;})||results[0];
-   if(match){tmdbId=String(match.id);params.set('tmdbId',tmdbId);}
+   if(match){tmdbId=String(match.id);params.set('tmdbId',tmdbId);var canonicalUrl=new URL(location.href);canonicalUrl.searchParams.set('tmdbId',tmdbId);history.replaceState(null,'',canonicalUrl.toString());}
   }
   if(!tmdbId||tmdbType!=='tv'){
    $('weps').innerHTML='<p class="desc">TMDB episode data is unavailable for this title.</p>';
