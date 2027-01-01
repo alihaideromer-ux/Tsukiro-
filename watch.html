@@ -463,6 +463,7 @@ var WATCH_TITLE=WATCH_PARAMS.get("title")||WATCH_PARAMS.get("series")||"Anime";
 var WATCH_EPISODE=Math.max(1,Number(WATCH_PARAMS.get("episode"))||1);
 var WATCH_SEASON=Math.max(1,Number(WATCH_PARAMS.get("season"))||1);
 var WATCH_TMDB_ID=WATCH_PARAMS.get("tmdbId")||"";
+var WATCH_ANILIST_ID=Number(WATCH_PARAMS.get("anilistId"))||0,WATCH_MAL_ID=Number(WATCH_PARAMS.get("malId"))||0;
 var TMDB_KEY="eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJmMjA2OGRlOWRkYTE4MmQyNzYwMjMxODJjMjhmOTQ1NiIsIm5iZiI6MTc5NDAzNDE4Mi43MjgsInN1YiI6IjZhZWVjYTA2YzIzODlhZjQxMTE0ZTM0MCIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.JaSESSPnuOVKQZjD86Pg44BKsD8Rocbz_Sx0Ec3Ezd0",TMDB_SHOW=WATCH_TITLE,TM={},tmId=0;
 S[0][0]=WATCH_TITLE;
 function EL(s){return TM[s]?TM[s].e:ET}
@@ -771,12 +772,8 @@ $("stb").addEventListener("click",function(e){var b=e.target.closest("button");i
 $("strst").onclick=function(){FX=cp(FXD);saveFX();TS=null;setMode("auto");applyTS();sav();rStudio();toast("Back to default Dawn")};
 function rStd(){if(!$("stb").firstChild)rStudio();else rStudio()}
 $("pf").onclick=function(){nav("studio")};
-try{var ss=JSON.parse(localStorage.getItem(SKEY)||"{}");if(["light","dark"].indexOf(ss.m)>-1)setMode(ss.m);if(ss.t&&chkT(JSON.stringify(expT(ss.t))).t){TS=ss.t;applyTS()}}catch(e){}
-
-chips();tr();cws();nws();days();sch();hero(0);auto();route();
-/* TMDB episode data; resilient lookup with TV/movie ID validation. */
+try{var ss=JSON.parse(localStorage.getItem(SKEY)||"{}");if(["light","dark"].indexOf(ss.m)>-1)setMode(ss.m);if(ss.t&&chkT(JSON.string/* AniList defines anime seasons; TMDB enriches each sequel independently. */
 function clean(t){return String(t||"").replace(/</g,"‹").replace(/>/g,"›").replace(/"/g,"”")}
-var WATCH_TMDB_TYPE=(WATCH_PARAMS.get("tmdbType")||"").toLowerCase();
 function tmdb(p){
  var attempt=0;
  function run(){
@@ -791,47 +788,75 @@ function tmdb(p){
  return run();
 }
 function normTitle(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim()}
-function findTv(){
- return tmdb("/search/tv?query="+encodeURIComponent(TMDB_SHOW)).then(function(j){
-  var results=Array.isArray(j.results)?j.results:[];
-  if(!results.length)throw new Error("No TV results for "+TMDB_SHOW);
-  var target=normTitle(TMDB_SHOW);
-  results.sort(function(a,b){
-   function score(x){var n=normTitle(x.name),o=normTitle(x.original_name);return (n===target?1000:0)+(o===target?900:0)+(n.indexOf(target)>=0&&target?100:0)+(o.indexOf(target)>=0&&target?80:0)+Math.min(50,Number(x.popularity)||0)}
-   return score(b)-score(a);
-  });
-  return tmdb("/tv/"+results[0].id);
+var ANILIST_SEASON_QUERY='query($id:Int,$idMal:Int,$search:String){Media(id:$id,idMal:$idMal,search:$search,type:ANIME){id idMal episodes format title{romaji english} relations{edges{relationType node{id idMal type format episodes title{romaji english}}}}}}';
+function aniTitle(x){return x&&x.title&&(x.title.english||x.title.romaji)||WATCH_TITLE}
+function aniRequest(vars){
+ return fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:ANILIST_SEASON_QUERY,variables:vars})})
+ .then(function(r){if(!r.ok)throw new Error("AniList HTTP "+r.status);return r.json()})
+ .then(function(j){if(j.errors&&j.errors.length)throw new Error(j.errors[0].message||"AniList query failed");if(!j.data||!j.data.Media)throw new Error("AniList could not identify this anime");return j.data.Media});
+}
+function getAniListSeasons(){
+ var vars=WATCH_ANILIST_ID?{id:WATCH_ANILIST_ID}:WATCH_MAL_ID?{idMal:WATCH_MAL_ID}:{search:WATCH_TITLE};
+ return aniRequest(vars).then(function(base){
+  var list=[base],current=base,seen={};seen[String(base.id)]=true;
+  function next(){
+   var edges=current.relations&&Array.isArray(current.relations.edges)?current.relations.edges:[];
+   var sequels=edges.filter(function(e){return e.relationType==="SEQUEL"&&e.node&&e.node.type==="ANIME"&&!seen[String(e.node.id)]});
+   var candidate=sequels.find(function(e){return e.node.format==="TV"})||sequels.find(function(e){return e.node.format==="ONA"})||null;
+   if(!candidate)return Promise.resolve(list);
+   seen[String(candidate.node.id)]=true;
+   var node=candidate.node;
+   list.push({id:Number(node.id)||0,idMal:Number(node.idMal)||0,episodes:Number(node.episodes)||0,format:node.format,title:node.title});
+   return aniRequest({id:Number(node.id)}).then(function(full){list[list.length-1]=full;current=full;return next()});
+  }
+  return next();
  });
 }
-function loadTv(){
- if(WATCH_TMDB_ID&&WATCH_TMDB_TYPE==="tv"){
-  return tmdb("/tv/"+encodeURIComponent(WATCH_TMDB_ID)).catch(function(){return findTv()});
- }
- // Movie IDs are never sent to /tv; absent/unknown types use title lookup.
- return findTv();
+function tmdbSeasonMetadata(anime,index){
+ var count=Math.max(0,Number(anime.episodes)||0);
+ var generic=Array.from({length:count},function(_,i){return{t:"Episode "+(i+1),d:"Episode details are not available yet.",img:null,a:"",m:null}});
+ var target=aniTitle(anime);
+ return tmdb("/search/tv?query="+encodeURIComponent(target)).then(function(j){
+  var results=Array.isArray(j.results)?j.results:[];
+  if(!results.length)throw new Error("No matching TMDB series");
+  results.sort(function(a,b){
+   function score(x){var n=normTitle(x.name),o=normTitle(x.original_name),t=normTitle(target);return(n===t?1000:0)+(o===t?900:0)+(n.indexOf(t)>=0&&t?100:0)+(o.indexOf(t)>=0&&t?80:0)+Math.min(50,Number(x.popularity)||0)}
+   return score(b)-score(a);
+  });
+  return tmdb("/tv/"+results[0].id+"/season/1").then(function(j){
+   var now=new Date().toISOString().slice(0,10);
+   var episodes=(Array.isArray(j.episodes)?j.episodes:[]).map(function(x){return{t:clean(x.name),d:clean(x.overview)||"No description yet.",img:x.still_path,a:x.air_date,m:x.runtime}});
+   if(episodes.length)generic=episodes.filter(function(x){return !x.a||x.a<=now});
+   return generic;
+  });
+ }).catch(function(){return generic});
 }
-function showTmdbFailure(message){
+function showAniListFailure(message){
  tmId=0;SN=[];TM[0]={n:"Unavailable",e:[]};sel=0;sc=0;ei=0;rWatch();
- toast(message||"TMDB data unavailable. Retry by reloading the page.");
+ toast(message||"AniList season data unavailable. Reload the page to retry.");
 }
 function season(k){
  var q=SN[k];if(!q)return;
- tmdb("/tv/"+tmId+"/season/"+q[3]).then(function(j){
-  var now=new Date().toISOString().slice(0,10);
-  var e=(Array.isArray(j.episodes)?j.episodes:[]).filter(function(x){return x.air_date&&x.air_date<=now}).map(function(x){return{t:clean(x.name),d:clean(x.overview)||"No description yet.",img:x.still_path,a:x.air_date,m:x.runtime}});
+ var anime=ANI_SEASONS[k];if(!anime)return;
+ tmdbSeasonMetadata(anime,k).then(function(e){
   if(art&&pct>1&&pct<95)prog[sel+"-"+ei]=pct/100;save();stopArt();
   TM[k]={n:q[0],e:e};sel=k;sc=k;ei=e.length?Math.min(Math.max(0,WATCH_EPISODE-1),e.length-1):0;pct=(prog[k+"-"+ei]||0)*100;rWatch();
-  if(!e.length)toast("No aired episodes available for this season yet");
- }).catch(function(){toast("Could not load this season from TMDB. Reload to retry.")});
+  if(!e.length)toast("AniList has no episode count for this season yet");
+ }).catch(function(){TM[k]={n:q[0],e:[]};sel=k;sc=k;ei=0;rWatch();toast("Episode metadata is unavailable for this season")});
 }
-loadTv().then(function(d){
- if(!d||!Array.isArray(d.seasons))throw new Error("Invalid TMDB TV response");
- tmId=Number(d.id)||0;if(!tmId)throw new Error("TMDB returned no TV ID");
- var l=d.seasons.filter(function(x){return x.season_number>0}).slice(0,S.length);
- if(!l.length)throw new Error("No seasons found");
- SN=l.map(function(x,k){S[k][0]=clean(d.name);return[clean(x.name),x.episode_count+" episodes",0,x.season_number]});
- var initialSeasonIndex=SN.findIndex(function(x){return Number(x[3])===WATCH_SEASON});
- season(initialSeasonIndex>=0?initialSeasonIndex:0);
+var ANI_SEASONS=[];
+getAniListSeasons().then(function(list){
+ if(!Array.isArray(list)||!list.length)throw new Error("AniList returned no season identities");
+ ANI_SEASONS=list;
+ SN=list.map(function(anime,k){
+  var name=aniTitle(anime),count=Number(anime.episodes)||0;
+  S[k][0]=name;
+  return["Season "+(k+1)+" · "+name,count?count+" episodes":"Episode count unavailable",0,1,{id:Number(anime.id)||0,malId:Number(anime.idMal)||0,title:name}];
+ });
+ var initial=Math.min(Math.max(0,WATCH_SEASON-1),SN.length-1);
+ season(initial);
+}).catch(function(){showAniListFailure("Could not load AniList season identities. Reload the page to retry.");});
+alSeasonIndex:0);
 }).catch(function(){showTmdbFailure("Could not load TMDB data. Reload the page to retry.");});
 (function(){if(matchMedia("(prefers-reduced-motion: reduce)").matches||!window.IntersectionObserver)return;
 document.querySelectorAll(".row").forEach(function(r){var flick=false,pts=[],seen=new WeakSet();
