@@ -168,7 +168,7 @@ assert.ok(fixture.indexOf('instance.prepareResumeForTitle(results[match].title||
   boundary.destroy();
   bounded.destroy();
 
-  var aliasStorage=makeStorage([{key:'frieren-beyond-journeys-end_1_1',title:'Frieren: Beyond Journey’s End',season:1,episode:1,position:63,duration:120,updatedAt:2}]);
+  var aliasStorage=makeStorage([{key:'frieren-beyond-journey-s-end_1_1',title:'Frieren: Beyond Journey’s End',season:1,episode:1,position:63,duration:120,updatedAt:2}]);
   var aliasHost=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:aliasStorage,
     search:'?title=Frieren&season=1&episode=1'});
   assert.strictEqual(aliasHost.context.playback.resumeAt,0,'catalogue title may not yet match the discovered provider title at initial mount');
