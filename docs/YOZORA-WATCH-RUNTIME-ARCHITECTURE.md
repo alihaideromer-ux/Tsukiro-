@@ -223,3 +223,8 @@ Episode navigation is a host capability, not a provider or Lab dependency. The R
 The isolated fixture uses an explicit bounded catalogue resolver as a test double. A real Tsukiro watch-page integration must provide the resolver from its actual catalogue/episode model; it must not infer counts from provider discovery results or hardcode a series total. Without a resolver, the adapter retains its conservative bounded fallback and does not guess missing metadata.
 
 Acceptance coverage exercises the Runtime navigation request through the adapter, host resolver, and Runtime context update. Browser acceptance against the real Tsukiro catalogue remains a separate gate.
+
+
+## Episode-switch title continuity regression — 2027-01-01
+
+The host adapter initializes its discovery-selection state only from a real catalogue title; the fixture now falls back to its known Frieren test route whenever the URL has no `title` parameter, including URLs containing unrelated query parameters. On episode changes, the adapter carries the selected discovery title into the new Runtime context before restoring and resolving the selected result. If no title has ever been selected, navigation is rejected before `updateContext()` so the currently playing episode is not torn down. Regression tests cover selected-title restoration and the no-title non-destructive failure path.
