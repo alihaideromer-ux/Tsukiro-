@@ -116,6 +116,8 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
     },
     onNavigate:function(data,route,context){navigationCalls.push({data:data,route:route,context:context});}
   });
+  await connected.runtime.search('Frieren: Beyond Journey’s End');
+  connected.runtime.selectResult(0);
   h.getMountOptions().onEvent({eventVersion:1,type:'discovery.selected',media:{seriesId:'tmdb-100',episodeId:'tmdb-100_s1_e2'},data:{title:'Frieren: Beyond Journey’s End'}});
   var priorEpisodeId=connected.context.media.episodeId;
   var applied=await connected.runtime.requestEpisodeNavigation(1);
@@ -124,11 +126,11 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   assert.strictEqual(applied.available,true);
   assert.strictEqual(connected.context.media.episodeId,'tmdb-100_s1_e3');
   assert.strictEqual(connected.runtime.context.media.episodeId,'tmdb-100_s1_e3','updated host context must be returned to Yozora Runtime');
-  assert.deepStrictEqual(connected.runtime.searchCalls,['Frieren: Beyond Journey’s End'],'Yozora must restore the selected discovery title after episode context changes');
+  assert.deepStrictEqual(connected.runtime.searchCalls,['Frieren: Beyond Journey’s End'],'episode navigation must reuse the selected identity without issuing a second title search');
   assert.strictEqual(connected.runtime.context.media.title,'Frieren: Beyond Journey’s End','the new Runtime context must retain the selected discovery title for automatic and explicit search');
   assert.deepStrictEqual(connected.runtime.updateAutoSearchStates,[false],'the adapter must suppress Runtime implicit auto-search while rebuilding the episode context');
   assert.strictEqual(connected.runtime.options.autoSearch,true,'the Runtime auto-search setting must be restored after the context rebuild');
-  assert.deepStrictEqual(connected.runtime.searchCalls,['Frieren: Beyond Journey’s End'],'episode restoration must issue exactly one search to avoid competing discovery requests');
+  assert.deepStrictEqual(connected.runtime.searchCalls,['Frieren: Beyond Journey’s End'],'only the initial title selection search should have run');
   assert.strictEqual(connected.runtime.selectedIndex,0);
   assert.strictEqual(connected.runtime.resolved,1,'Yozora must resolve the new episode after restoring the selected title');
   assert.notStrictEqual(connected.context.media.episodeId,priorEpisodeId);
