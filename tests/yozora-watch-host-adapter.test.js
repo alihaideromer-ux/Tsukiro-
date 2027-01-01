@@ -84,12 +84,16 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   assert.strictEqual(h.dispatched.length,0,'navigation must not guess when episode count is unknown');
   mounted.onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:0}});
   assert.strictEqual(h.dispatched.length,0,'invalid directions must be rejected');
-  var bounded=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:makeStorage(),search:'?title=Frieren&season=1&episode=2&episodeCount=28&tmdbId=100'});
+  var navigationCalls=[];
+  var bounded=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:makeStorage(),search:'?title=Frieren&season=1&episode=2&episodeCount=28&tmdbId=100',onNavigate:function(data,route){navigationCalls.push({data:data,route:route});}});
   h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:1}});
   assert.strictEqual(h.dispatched.length,1);
   assert.strictEqual(h.dispatched[0].type,'tsukiro:episode-navigation-requested');
   assert.strictEqual(h.dispatched[0].detail.direction,1);
   assert.strictEqual(h.dispatched[0].detail.targetEpisode,3);
+  assert.strictEqual(navigationCalls.length,1,'valid navigation must reach the host route callback');
+  assert.strictEqual(navigationCalls[0].data.targetEpisode,3);
+  assert.strictEqual(navigationCalls[0].route.episode,2);
   h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:-1}});
   assert.strictEqual(h.dispatched.length,2);
   var boundary=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:makeStorage(),search:'?title=Frieren&season=1&episode=28&episodeCount=28&tmdbId=100'});
