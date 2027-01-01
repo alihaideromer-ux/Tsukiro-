@@ -140,8 +140,6 @@ button.secondary{border:1px solid var(--line);background:#19191e;color:#fff;bord
   }, true);
   try {
     var initialParams = new URLSearchParams(location.search);
-    document.getElementById('seasonLabel').textContent = String(Number(initialParams.get('season')) || 1);
-    document.getElementById('episodeLabel').textContent = String(Number(initialParams.get('episode')) || 1);
     var initialEpisode = Number(initialParams.get('episode')) || 1;
     var initialSeason = Number(initialParams.get('season')) || 1;
     document.getElementById('seasonLabel').textContent = String(initialSeason);
@@ -335,8 +333,10 @@ checkWorker();stream.restoreSession().then(function(result){if(result&&result.re
       copy.appendChild(strong);copy.appendChild(small);a.appendChild(thumb);a.appendChild(copy);list.appendChild(a);
     }
   }
+  var suppliedCount=Number(p.get('episodeCount'))||0;
   var ani=Number(p.get('anilistId'))||0;
-  if(ani){
+  if(suppliedCount>0){render(suppliedCount);}
+  else if(ani){
     fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:'query ($id:Int){Media(id:$id){episodes}}',variables:{id:ani}})})
       .then(function(r){if(!r.ok)throw new Error('AniList HTTP '+r.status);return r.json()})
       .then(function(j){render(j&&j.data&&j.data.Media&&j.data.Media.episodes)})
