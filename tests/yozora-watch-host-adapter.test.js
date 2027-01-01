@@ -75,7 +75,7 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   assert.strictEqual(storage.read()[0].position,40);
 
   mounted.onEvent({eventVersion:1,type:'discovery.selected',media:{},data:{title:'Frieren: Beyond Journey’s End'}});
-  assert.strictEqual(host.route.title,'Frieren: Beyond Journey’s End');
+  assert.strictEqual(host.route.title,'Frieren','discovery display titles must not mutate the catalogue route identity');
   assert.strictEqual(host.getProgressKey(),'100_1_2');
   mounted.onEvent({eventVersion:1,type:'playback.ended',media:{},data:{position:95,duration:100}});
   assert.strictEqual(storage.read().length,0,'completed episodes must be removed from Continue Watching');
@@ -86,13 +86,18 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   assert.strictEqual(h.dispatched.length,0,'invalid directions must be rejected');
   var navigationCalls=[];
   var bounded=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:makeStorage(),search:'?title=Frieren&season=1&episode=2&episodeCount=28&tmdbId=100',onNavigate:function(data,route){navigationCalls.push({data:data,route:route});}});
-  h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:1}});
+  h.getMountOptions().onEvent({eventVersion:1,type:'discovery.selected',media:{seriesId:'tmdb-100',episodeId:'tmdb-100_s1_e2'},data:{title:'Frieren: Beyond Journey’s End'}});
+  assert.strictEqual(bounded.route.title,'Frieren','provider discovery must not replace the catalogue-owned series title');
+  h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{seriesId:'tmdb-100',episodeId:'tmdb-100_s1_e2'},data:{direction:1,fromEpisodeId:'title-unknown-anime_s1_e1',episode:1}});
+  assert.strictEqual(navigationCalls.length,0,'navigation from a stale Runtime episode context must be rejected');
+  h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{seriesId:'tmdb-100',episodeId:'tmdb-100_s1_e2'},data:{direction:1,fromEpisodeId:'tmdb-100_s1_e2',episode:2}});
   assert.strictEqual(h.dispatched.length,1);
   assert.strictEqual(h.dispatched[0].type,'tsukiro:episode-navigation-requested');
   assert.strictEqual(h.dispatched[0].detail.direction,1);
   assert.strictEqual(h.dispatched[0].detail.targetEpisode,3);
   assert.strictEqual(navigationCalls.length,1,'valid navigation must reach the host route callback');
   assert.strictEqual(navigationCalls[0].data.targetEpisode,3);
+  assert.strictEqual(navigationCalls[0].data.seriesId,'tmdb-100','navigation must retain the host catalogue series identity');
   assert.strictEqual(navigationCalls[0].route.episode,2);
   h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:-1}});
   assert.strictEqual(h.dispatched.length,2);
