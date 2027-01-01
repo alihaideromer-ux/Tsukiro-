@@ -172,3 +172,8 @@ The identity-continuity regression suite passed in GitHub Actions run [530735452
 ## Documentation-refresh CI — 2027-01-01
 
 The documentation/status refresh was checked by Unified system tests run [53120974376](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53120974376). All five jobs passed: proxy-worker, host-adapter on Node 13.14.0 and Node 22, and playback-engine on both Node versions.
+
+
+## Additional browser acceptance — 2027-01-01
+
+The user has now confirmed that resume works during episode navigation in the latest staging host-adapter fixture. This closes the episode-navigation resume check. It does not yet verify Continue Watching restoration after refresh/re-entry, durable progress persistence across a fresh session, or completion cleanup.
