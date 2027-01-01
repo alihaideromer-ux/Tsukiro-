@@ -1,6 +1,6 @@
 # WR-4 Implementation Plan — Tsukiro Host Adapter
 
-**Status:** Host audit, isolated adapter and version panel implemented; Yozora Runtime 0.1.1 / Loader 1.1.0 published to staging; user confirmed fixture streaming, version-panel visibility and Sub/Dub; episode-route handoff fix implemented and awaiting CI/browser confirmation; remaining interactive regression and watch-page cutover remain gated  
+**Status:** Host audit, isolated adapter and version panel implemented; Yozora Runtime 0.1.1 / Loader 1.1.0 published to staging; user confirmed fixture streaming, version-panel visibility and Sub/Dub; episode-route handoff fix implemented; fresh CI passed on Node 13.14.0 and Node 22; browser confirmation pending; remaining interactive regression and watch-page cutover remain gated  
 **Date:** 2027-01-01  
 **Branch:** feat/yozora-watch-runtime-host-adapter-v1  
 **Base:** yozora-watch-runtime-architecture-v1  
@@ -79,7 +79,7 @@ The host must not choose providers, provider order, resolver URLs, individual so
 | Runtime config contract | Worker/proxy configuration supplied without page-owned provider logic | Accepted for the streaming fixture — staging Runtime configuration is functioning without host-supplied workerBase/proxyBase |
 | Route/context mapping | Stable IDs and metadata tested against real Tsukiro routes | Implemented and unit-tested; browser verification pending |
 | Progress compatibility | Existing Continue Watching records round-trip correctly | Implemented and unit-tested; browser storage verification pending |
-| Navigation adapter | Host route changes only on valid Runtime request | Adapter callback and fixture route reload now implemented; catalogue links now carry known episode bounds; fresh CI and browser confirmation pending |
+| Navigation adapter | Host route changes only on valid Runtime request | Adapter callback and fixture route reload now implemented; catalogue links now carry known episode bounds; fresh CI passed in run 53071539722 across all five jobs; browser confirmation pending |
 | Real discovery/playback | Real title resolves and plays through staging | Streaming playback accepted by user in the current fixture; full discovery/provider matrix remains to be regression-tested |
 | Full browser regression | Controls, resume, completion, errors, cleanup | Pending |
 | Cutover | Separate review and explicit approval | Not authorized |
@@ -142,3 +142,8 @@ The host adapter now reserves each mount target while a Runtime is mounting or a
 ## Episode navigation handoff fix — 2027-01-01
 
 The user reported that episode navigation did not work while Sub/Dub worked. The cause was in the candidate fixture's host callback: it only logged `onNavigate` and never applied the requested episode to the route. In addition, catalogue-generated watch URLs did not include the known episode upper bound, so the adapter correctly rejected navigation as unbounded. The fixture now applies validated navigation by updating the `episode` and `name` query parameters and reloading the same fixture route. The catalogue now passes the maximum known episode number from its loaded episode list as `episodeCount`; this is additive route metadata and does not change the existing watch-page player. Added a regression assertion that valid navigation reaches the host's `onNavigate` callback with the computed target episode. Sub/Dub implementation was not changed. Latest commits: `42940374d9a7ef04599edbf218e969fd19468cef` (fixture route handoff), `42fcc0383b9bf7188cd327d8384509b94d073e16` (callback test), `0f1c28bbe5ef0c15827c21f8c148bcd92bcb5321` (catalogue episode bounds). Fresh CI and user browser confirmation are pending; no watch.html cutover, merge, or production change is included.
+
+
+## Episode navigation CI result — 2027-01-01
+
+Fresh CI for the episode-navigation handoff fix completed successfully in run [53071539722](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53071539722). All five jobs passed: host adapter on Node 13.14.0 and Node 22, playback engine on both versions, and proxy-worker tests. Cloudflare Pages deployed the code-bearing commit `0f1c28b` successfully at https://24bb7565.tsukiro-pr-preview.pages.dev; the docs-only follow-up is `270fabc`. Browser confirmation of next/previous route changes remains pending. No live watch-page cutover, merge or production change was performed.
