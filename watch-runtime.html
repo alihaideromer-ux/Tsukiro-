@@ -31,6 +31,7 @@
 <script>
 (function(){
 'use strict';
+var fixtureEntryParams=new URLSearchParams(location.search||'');
 var IS_PREVIEW=/\.tsukiro-pr-preview\.pages\.dev$/i.test(location.hostname);
 var requestedChannel=fixtureEntryParams.get('watchRuntimeChannel');
 var CHANNEL=IS_PREVIEW&&requestedChannel!=='stable'?'staging':'stable';
@@ -62,7 +63,6 @@ function log(message){
   events.textContent=(String(message)+'\n'+events.textContent).slice(0,8000);
 }
 var DEFAULT_FIXTURE_TITLE='Frieren: Beyond Journey\'s End';
-var fixtureEntryParams=new URLSearchParams(location.search||'');
 if(fixtureEntryParams.get('source')==='title-page')log('WATCH ENTRY · launched by Tsukiro title-page Watch action · '+JSON.stringify({title:fixtureEntryParams.get('title'),episode:fixtureEntryParams.get('episode'),tmdbId:fixtureEntryParams.get('tmdbId'),anilistId:fixtureEntryParams.get('anilistId')}));
 function fixtureRouteSearch(){
   var params=new URLSearchParams(location.search||'');
