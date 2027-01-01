@@ -1037,7 +1037,7 @@ function renderTmdbEpisodes(items){
   var description=$('episodeDescription');
   if(!description){description=document.createElement('p');description.id='episodeDescription';description.className='desc';var meta=pad&&pad.querySelector('.meta');if(meta)meta.insertAdjacentElement('afterend',description);else if(pad)pad.appendChild(description);}
   description.textContent=current.overview||'Episode description unavailable.';
-  var titleLayer=player&&player.getPlayer&&player.getPlayer().layers&&player.getPlayer().layers['dawn-title'];
+  var activePlayer=player&&player.getPlayer?player.getPlayer():null;var titleLayer=activePlayer&&activePlayer.layers&&activePlayer.layers['dawn-title'];
   var titleText=titleLayer&&titleLayer.querySelector('.d-ttl');
   if(titleText)titleText.textContent=episodeName+' · '+title;
  }
@@ -1064,7 +1064,7 @@ async function loadTmdbEpisodeMetadata(){
   var data=await tmdbRequest('tv/'+encodeURIComponent(tmdbId)+'/season/'+encodeURIComponent(season));
   tmdbEpisodes=Array.isArray(data.episodes)?data.episodes:[];
   if(!tmdbEpisodes.length){$('weps').innerHTML='<p class="desc">No episodes are listed for this season on TMDB.</p>';updateEpisodeNav();return;}
-  if(!params.get('episodeCount'))episodeCount=tmdbEpisodes.reduce(function(max,item){return Math.max(max,Number(item.episode_number)||0);},0);
+  episodeCount=tmdbEpisodes.reduce(function(max,item){return Math.max(max,Number(item.episode_number)||0);},0)||episodeCount;
   renderTmdbEpisodes(tmdbEpisodes);
  }catch(error){
   log('TMDB episode metadata failed · '+error.message);
