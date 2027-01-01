@@ -157,3 +157,13 @@ A real navigation event log showed that `discovery.selected` changed `route.titl
 ## Catalogue identity continuity CI result — 2027-01-01
 
 The identity-continuity regression suite passed in GitHub Actions run [53073545240](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53073545240). All five jobs passed: host adapter on Node 13.14.0 and Node 22, playback engine on both versions, and proxy-worker tests. Cloudflare Pages successfully deployed the latest branch commit `3147dee549f2be527ffe399dffd42f25d45a0fdd` at https://fff17e8a.tsukiro-pr-preview.pages.dev. The new browser event log exposes both Runtime `event.media` and the host's mounted media identity/episode count. Interactive confirmation of discovery → Next/Previous on this latest preview remains pending.
+
+
+## Latest staging acceptance update — 2027-01-01
+
+- The latest Tsukiro fixture preview is `https://be2f2d7c.tsukiro-pr-preview.pages.dev/examples/watch-runtime-host-adapter-fixture.html`, built from head `04118c88b3f877cb4a298c07010fddd3fbd0ea32`.
+- User-confirmed on this latest preview: the version panel reports the latest staging Runtime; episode navigation works normally. Earlier streaming playback and Sub/Dub selection in this fixture were also user-confirmed. Do not treat this as acceptance of the remaining resume/progress or full control/error matrix.
+- Latest CI run [53120460497](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53120460497) passed all five jobs: host adapter on Node 13.14.0 and Node 22, playback engine on both versions, and proxy-worker tests.
+- Automated tests cover resume gating until resume-applied/resume-failed, progress persistence, stale-episode event rejection, completion cleanup, host navigation handoff, selected discovery identity reuse, direct episode resolution, and teardown/duplicate-mount behavior.
+- Remaining browser acceptance: confirm the restored Continue Watching position after a refresh/re-entry, progress persistence after playback, and completion cleanup in browser storage; then exercise provider fallback, quality/audio/subtitle/speed controls and offline/error recovery. These require interactive browser playback and must not be marked complete from CI alone.
+- WR-4 remains an isolated candidate adapter/fixture. Live `watch.html` and `yozora-config.js` are unchanged. PR #18 remains draft/open/unmerged; no production routing, stable promotion, Android or Lab changes.
