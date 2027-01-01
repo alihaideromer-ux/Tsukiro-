@@ -198,3 +198,17 @@ The user has now confirmed that resume works during episode navigation in the la
 - The fixture still uses a bounded test resolver; live Tsukiro catalogue resolver integration is not established.
 - Latest documented CI run [53122251382](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53122251382) passed all five jobs (host adapter Node 13.14.0 and Node 22, playback engine both versions, and proxy-worker). CI does not replace browser acceptance.
 - PR #18 remains draft/open/unmerged. `watch.html` and `yozora-config.js` remain unchanged. No merge, stable promotion, production routing, HLS Proxy change, Lab change, or Android change is included or authorized.
+
+
+## Browser validation channel update — 2027-01-01
+
+The user confirmed that the latest fixture preview opens stably in Vivo Browser and explicitly authorized using Vivo Browser for the remaining WR-4 interactive acceptance. Treat Vivo Browser as the active manual-test environment. Chrome continues to fail with `ERR_QUIC_PROTOCOL_ERROR`, including after the user's QUIC-disable test; record this as a separate Chrome/network compatibility issue, not as a blocker to conducting WR-4 acceptance in Vivo Browser. Do not claim Chrome compatibility is fixed.
+
+The next manual acceptance sequence in Vivo Browser is:
+1. Confirm the fixture's Runtime version panel and staging channel.
+2. Play an episode long enough for a progress event to be persisted, then refresh/re-enter the exact same fixture URL and verify the same episode and resume position are restored.
+3. Verify Continue Watching progress remains after re-entry, and confirm the completed item is removed when playback reaches the adapter's 92% completion threshold.
+4. Exercise provider fallback, quality, audio, subtitle and speed controls.
+5. Exercise offline/upstream failure and recovery; verify errors are visible and no stale player state remains.
+
+Record each result independently. Existing acceptance for streaming, Sub/Dub, episode navigation, and resume during episode navigation remains unchanged. Refresh/re-entry persistence remains an integration issue to investigate and fix if the Vivo Browser test reproduces it. The fixture's bounded test resolver still does not prove live Tsukiro catalogue resolver integration. PR #18 remains draft/open/unmerged; no watch.html cutover, merge, stable promotion, production routing, HLS Proxy changes, Lab changes, or Android changes are authorized.
