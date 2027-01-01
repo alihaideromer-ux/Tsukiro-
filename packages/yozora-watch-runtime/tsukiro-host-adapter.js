@@ -36,8 +36,8 @@ function seriesIdentity(route){
   if(route.malId)return 'mal-'+route.malId;
   return 'title-'+slug(route.title);
 }
-function progressKey(route){
-  return (route.tmdbId||slug(route.title))+'_'+route.season+'_'+route.episode;
+function progressKey(route,titleOverride){
+  return (route.tmdbId||slug(titleOverride||route.title))+'_'+route.season+'_'+route.episode;
 }
 function buildContext(route,entry){
   return {
@@ -112,14 +112,16 @@ function ensureLoader(config){
   }).catch(function(error){loaderPromise=null;throw error;});
   return loaderPromise;
 }
-function dispatchNavigation(route,data){
+function dispatchNavigation(route,data,context){
   var raw=Number(data&&data.direction);
-  if(raw!==1&&raw!==-1)return {available:false,reason:'invalid-direction',seriesId:seriesIdentity(route)};
-  if(!route.episodeCount)return {available:false,reason:'episode-count-unknown',seriesId:seriesIdentity(route)};
+  var hostSeriesId=context&&context.media?context.media.seriesId:seriesIdentity(route);
+  if(raw!==1&&raw!==-1)return {available:false,reason:'invalid-direction',seriesId:hostSeriesId};
+  if(data&&data.fromEpisodeId&&context&&context.media&&data.fromEpisodeId!==context.media.episodeId)return {available:false,reason:'stale-episode-context',seriesId:hostSeriesId};
+  if(!route.episodeCount)return {available:false,reason:'episode-count-unknown',seriesId:hostSeriesId};
   var targetEpisode=route.episode+raw;
-  if(targetEpisode<1||targetEpisode>route.episodeCount)return {available:false,reason:'outside-known-season',seriesId:seriesIdentity(route)};
+  if(targetEpisode<1||targetEpisode>route.episodeCount)return {available:false,reason:'outside-known-season',seriesId:hostSeriesId};
   var detail={available:true,direction:raw,season:route.season,episode:route.episode,targetEpisode:targetEpisode,
-    episodeCount:route.episodeCount,seriesId:seriesIdentity(route)};
+    episodeCount:route.episodeCount,seriesId:hostSeriesId};
   if(typeof root.CustomEvent==='function'&&root.dispatchEvent){
     root.dispatchEvent(new root.CustomEvent('tsukiro:episode-navigation-requested',{detail:detail}));
   }
@@ -139,7 +141,8 @@ function mount(options){
   function releaseTarget(){if(!targetReleased){targetReleased=true;if(activeTargets)activeTargets.delete(target);}}
   var storage=storageOrDefault(options.storage);
   var route=parseRoute(options.search);
-  var key=progressKey(route);
+  var displayTitle=route.title;
+  var key=progressKey(route,displayTitle);
   var resumeEntry=findProgress(storage,key);
   var resumeAt=resumeEntry&&Number(resumeEntry.position)>5?Number(resumeEntry.position):0;
   var resumeRestored=resumeAt<=0;
@@ -154,7 +157,7 @@ function mount(options){
     if(destroyed||resumeAt>0&&!resumeRestored||!duration||!isFinite(duration)||position<1)return false;
     var items=readProgress(storage).filter(function(item){return !item||item.key!==key;});
     if(position/duration>=0.92){writeProgress(storage,items);return true;}
-    items.unshift({key:key,tmdbId:route.tmdbId||'',title:route.title,season:route.season,episode:route.episode,
+    items.unshift({key:key,tmdbId:route.tmdbId||'',title:displayTitle,season:route.season,episode:route.episode,
       episodeName:route.episodeName,poster:route.poster,position:Math.floor(position),duration:Math.floor(duration),updatedAt:Date.now()});
     writeProgress(storage,items);
     return true;
@@ -164,8 +167,8 @@ function mount(options){
     if(event.media&&event.media.seriesId&&event.media.seriesId!==context.media.seriesId)return;
     if(event.media&&event.media.episodeId&&event.media.episodeId!==context.media.episodeId)return;
     if(event.type==='discovery.selected'&&event.data&&event.data.title){
-      route.title=text(event.data.title);
-      var nextKey=progressKey(route);
+      displayTitle=text(event.data.title);
+      var nextKey=progressKey(route,displayTitle);
       if(nextKey!==key)key=nextKey;
     }
     if(event.type==='playback.resume-applied')resumeRestored=true;
@@ -173,7 +176,7 @@ function mount(options){
     if(event.type==='playback.progress'&&event.data)persist(event.data.position,event.data.duration);
     if(event.type==='playback.ended'&&event.data)persist(event.data.position,event.data.duration);
     if(event.type==='episode.navigation-requested'){
-      var navigation=dispatchNavigation(route,event.data||{});
+      var navigation=dispatchNavigation(route,event.data||{},context);
       if(navigation.available&&typeof options.onNavigate==='function')options.onNavigate(navigation,route);
       else if(!navigation.available&&typeof options.onEvent==='function')try{options.onEvent({eventVersion:1,type:'host.navigation-unavailable',media:context.media,data:navigation});}catch(ignore){}
     }
