@@ -93,7 +93,35 @@ function persistFixtureRoute(route){
   }
   log('FIXTURE ROUTE SAVED · '+search);
 }
-function normalizeFixtureTitle(value){return String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,'');}
+function normalizeFixtureTitle(value){
+  return String(value||'').toLowerCase().normalize('NFKC').normalize('NFKD')
+    .replace(/[\\u0300-\\u036f]/g,'').replace(/[^\\p{L}\\p{N}]+/gu,' ').trim();
+}
+function fixtureTitleAliases(item){
+  if(!item||typeof item!=='object')return [];
+  var aliases=[item.title,item.english,item.englishTitle,item.english_title,item.romaji,item.romajiTitle,
+    item.romaji_title,item.native,item.nativeTitle,item.native_title,item.japanese,item.japaneseTitle,
+    item.japanese_title,item.canonicalTitle,item.alternativeTitle];
+  ['aliases','titles','synonyms'].forEach(function(key){
+    var value=item[key];
+    if(Array.isArray(value))aliases=aliases.concat(value);
+    else if(value&&typeof value==='object')aliases=aliases.concat(Object.keys(value).map(function(k){return value[k];}));
+  });
+  return aliases.filter(function(value,index){return typeof value==='string'&&value.trim()&&aliases.indexOf(value)===index;});
+}
+function sameFixtureIdentity(candidate,item){
+  if(!candidate||!item)return false;
+  var candidateId=Number(candidate.id||candidate.anilistId||candidate.anilist_id)||0;
+  var itemId=Number(item.id||item.anilistId||item.anilist_id)||0;
+  var candidateMal=Number(candidate.malId||candidate.mal_id)||0;
+  var itemMal=Number(item.malId||item.mal_id)||0;
+  if(candidateId&&itemId&&candidateId===itemId)return true;
+  if(candidateMal&&itemMal&&candidateMal===itemMal)return true;
+  var candidateProviderId=String(candidate.providerId||candidate.provider_id||'');
+  var itemProviderId=String(item.providerId||item.provider_id||'');
+  return !!(candidateProviderId&&itemProviderId&&candidateProviderId===itemProviderId&&
+    (!candidate.provider||!item.provider||candidate.provider===item.provider));
+}
 function autoStartTitlePage(instance){
   if(fixtureEntryParams.get('source')!=='title-page')return Promise.resolve(null);
   var title=String(fixtureEntryParams.get('title')||'').trim();
@@ -102,28 +130,52 @@ function autoStartTitlePage(instance){
     log('AUTO-START UNAVAILABLE · title or Runtime discovery controls missing');
     return Promise.resolve(null);
   }
-  status.textContent='Title received from Tsukiro. Finding the exact Yozora title…';
-  log('AUTO-START · searching handed-off title · '+title);
-  return Promise.resolve(runtime.search(title)).then(function(result){
-    var results=result&&Array.isArray(result.results)?result.results:(typeof runtime.getDiscoveryResults==='function'?runtime.getDiscoveryResults():[]);
-    var wanted=normalizeFixtureTitle(title),match=-1;
-    for(var i=0;i<results.length;i++){
-      if(normalizeFixtureTitle(results[i].title)===wanted){match=Number(results[i].index);break;}
+  status.textContent='Title received from Tsukiro. Finding the right Yozora identity…';
+  log('AUTO-START · searching handed-off title with Runtime confidence selection · '+title);
+  // Runtime owns confidence scoring, alias expansion and ambiguity handling.
+  // waitForAll prevents the fixture from treating its first partial result as final.
+  return Promise.resolve(runtime.search(title,{autoSelect:true,waitForAll:true})).then(function(result){
+    var results=result&&Array.isArray(result.results)?result.results:
+      (typeof runtime.getDiscoveryResults==='function'?runtime.getDiscoveryResults():[]);
+    var candidate=result&&result.selected,match=-1;
+    if(candidate){
+      for(var i=0;i<results.length;i++){
+        if(sameFixtureIdentity(candidate,results[i])){match=i;break;}
+      }
+      if(match<0){
+        var candidateAliases=fixtureTitleAliases(candidate).map(normalizeFixtureTitle);
+        for(var aliasIndex=0;aliasIndex<results.length;aliasIndex++){
+          var resultAliases=fixtureTitleAliases(results[aliasIndex]).map(normalizeFixtureTitle);
+          if(resultAliases.some(function(alias){return candidateAliases.indexOf(alias)!==-1;})){
+            match=aliasIndex;break;
+          }
+        }
+      }
     }
     if(match<0){
-      log('AUTO-START STOPPED · no exact title match · '+JSON.stringify({title:title,resultCount:results.length}));
-      status.textContent='Title received, but Yozora did not return an exact match. Choose the correct title manually.';
+      log('AUTO-START STOPPED · Runtime did not return a confident selectable identity · '+JSON.stringify({
+        title:title,resultCount:results.length,autoSelected:!!(result&&result.autoSelected),
+        candidates:results.slice(0,5).map(function(item){return {title:item.title,aliases:fixtureTitleAliases(item),score:item.score,provider:item.provider};})
+      }));
+      status.textContent=results.length?
+        'Yozora found possible title matches, but none passed Runtime confidence selection. Choose a title only if the match is correct.':
+        'Yozora could not find a title identity. Check discovery diagnostics.';
       return null;
     }
-    var resumeAt=typeof instance.prepareResumeForTitle==='function'?instance.prepareResumeForTitle(results[match].title||title):0;
-    log('AUTO-START · saved resume prepared · '+JSON.stringify({title:results[match].title||title,resumeAt:resumeAt}));
-    runtime.selectResult(match);
-    log('AUTO-START · exact title selected · '+title);
-    status.textContent=resumeAt>0?'Saved position found ('+Math.floor(resumeAt)+'s). Resolving episode and restoring playback…':'Title selected. Resolving the episode automatically…';
+    var selectedItem=results[match],selectedTitle=selectedItem.title||candidate&&candidate.title||title;
+    var selectableIndex=Number.isFinite(Number(selectedItem.index))?Number(selectedItem.index):match;
+    var resumeAt=typeof instance.prepareResumeForTitle==='function'?instance.prepareResumeForTitle(selectedTitle):0;
+    log('AUTO-START · confident identity mapped to selectable result · '+JSON.stringify({
+      requestedTitle:title,selectedTitle:selectedTitle,index:selectableIndex,score:selectedItem.score,
+      provider:selectedItem.provider,aliases:fixtureTitleAliases(selectedItem),resumeAt:resumeAt
+    }));
+    runtime.selectResult(selectableIndex);
+    log('AUTO-START · Runtime-selected identity applied · '+selectedTitle);
+    status.textContent=resumeAt>0?'Saved position found ('+Math.floor(resumeAt)+'s). Resolving episode and restoring playback…':'Confident title selected. Resolving the episode automatically…';
     return Promise.resolve(runtime.resolve()).then(function(resolved){
-      log('AUTO-START RESOLVE · '+JSON.stringify({title:title,episode:fixtureEntryParams.get('episode'),resolved:!!resolved}));
-      if(resolved)status.textContent='Title and episode resolved from the Tsukiro Watch action. Playback is starting.';
-      else status.textContent='Title selected, but the episode did not resolve. Check provider diagnostics.';
+      log('AUTO-START RESOLVE · '+JSON.stringify({title:selectedTitle,episode:fixtureEntryParams.get('episode'),resolved:!!resolved}));
+      if(resolved)status.textContent='Title identity and episode resolved. Playback is starting.';
+      else status.textContent='Title selected, but episode resolution did not return a source. Check provider diagnostics.';
       return resolved;
     });
   }).catch(function(error){
