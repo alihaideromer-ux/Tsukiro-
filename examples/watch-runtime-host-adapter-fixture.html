@@ -58,6 +58,10 @@ function renderRuntimeVersion(info){
 function log(message){
   events.textContent=(String(message)+'\n'+events.textContent).slice(0,8000);
 }
+function fixtureRouteSearch(){
+  var params=new URLSearchParams(location.search||'');
+  return params.get('title')?location.search:'?title=Frieren%3A%20Beyond%20Journey%27s%20End&season=1&episode=1&episodeCount=28&anilistId=154587&malId=52991';
+}
 function fail(error){
   status.setAttribute('data-state','error');
   status.textContent='Host adapter fixture failed: '+(error&&error.message||String(error));
@@ -83,7 +87,7 @@ fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json',{cache:'no-store',credenti
       loaderIntegrity:metadata.integrity,
       loaderVersion:metadata.loaderVersion
     },
-    search:location.search||'?title=Frieren%3A%20Beyond%20Journey%27s%20End&season=1&episode=1&episodeCount=28&anilistId=154587&malId=52991',
+    search:fixtureRouteSearch(),
     onEvent:function(event){
       if(event.type==='runtime.ready')status.textContent='Yozora Runtime mounted through Tsukiro host adapter. Streaming is user-confirmed; inspect version metadata and continue host regression checks.';
       if(event.type==='runtime.error')status.textContent='Runtime reported an error · '+event.data.message;
