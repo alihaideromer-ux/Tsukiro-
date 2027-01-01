@@ -772,7 +772,8 @@ $("stb").addEventListener("click",function(e){var b=e.target.closest("button");i
 $("strst").onclick=function(){FX=cp(FXD);saveFX();TS=null;setMode("auto");applyTS();sav();rStudio();toast("Back to default Dawn")};
 function rStd(){if(!$("stb").firstChild)rStudio();else rStudio()}
 $("pf").onclick=function(){nav("studio")};
-try{var ss=JSON.parse(localStorage.getItem(SKEY)||"{}");if(["light","dark"].indexOf(ss.m)>-1)setMode(ss.m);if(ss.t&&chkT(JSON.string/* AniList defines anime seasons; TMDB enriches each sequel independently. */
+try{var ss=JSON.parse(localStorage.getItem(SKEY)||"{}");if(["light","dark"].indexOf(ss.m)>-1)setMode(ss.m);if(ss.t&&chkT(JSON.stringify(expT(ss.t))).t){TS=ss.t;applyTS()}}catch(e){}
+/* AniList defines anime seasons; TMDB enriches each sequel independently. */
 function clean(t){return String(t||"").replace(/</g,"‹").replace(/>/g,"›").replace(/"/g,"”")}
 function tmdb(p){
  var attempt=0;
@@ -856,8 +857,6 @@ getAniListSeasons().then(function(list){
  var initial=Math.min(Math.max(0,WATCH_SEASON-1),SN.length-1);
  season(initial);
 }).catch(function(){showAniListFailure("Could not load AniList season identities. Reload the page to retry.");});
-alSeasonIndex:0);
-}).catch(function(){showTmdbFailure("Could not load TMDB data. Reload the page to retry.");});
 (function(){if(matchMedia("(prefers-reduced-motion: reduce)").matches||!window.IntersectionObserver)return;
 document.querySelectorAll(".row").forEach(function(r){var flick=false,pts=[],seen=new WeakSet();
 function add(e){var t=performance.now();pts.push([t,e.changedTouches[0].clientX]);while(t-pts[0][0]>100)pts.shift()}
