@@ -227,16 +227,27 @@ function mount(options){
             episodeId:context.media.episodeId,context:context};
           if(typeof root.CustomEvent==='function'&&root.dispatchEvent)root.dispatchEvent(new root.CustomEvent('tsukiro:episode-navigation-applied',{detail:navigation}));
           var restoreSelection=Promise.resolve();
-          if(runtime&&displayTitle&&typeof runtime.search==='function'&&typeof runtime.getDiscoveryResults==='function'){
-            restoreSelection=runtime.search(displayTitle).then(function(searchResult){
-              if(destroyed||sequence!==navigationSequence)return null;
-              var results=searchResult&&Array.isArray(searchResult.results)?searchResult.results:(runtime.getDiscoveryResults()||[]);
-              var wanted=normalizeTitle(displayTitle),match=-1;
-              for(var i=0;i<results.length;i++)if(normalizeTitle(results[i].title)===wanted){match=Number(results[i].index);break;}
-              if(match<0)throw new Error('Yozora found no exact match for the previously selected title on episode '+route.episode+'. Search returned '+results.length+' result(s).');
-              runtime.selectResult(match);
-              return typeof runtime.resolve==='function'?runtime.resolve():null;
-            });
+          if(runtime&&displayTitle&&typeof runtime.getDiscoveryResults==='function'){
+            var wanted=normalizeTitle(displayTitle),existingResults=runtime.getDiscoveryResults()||[],existingMatch=-1;
+            for(var existingIndex=0;existingIndex<existingResults.length;existingIndex++){
+              if(normalizeTitle(existingResults[existingIndex].title)===wanted){existingMatch=Number(existingResults[existingIndex].index);break;}
+            }
+            if(existingMatch>=0){
+              // Runtime carries the selected provider identity across episode contexts.
+              // Re-select it and resolve directly instead of repeating catalogue discovery.
+              runtime.selectResult(existingMatch);
+              restoreSelection=typeof runtime.resolve==='function'?runtime.resolve():Promise.resolve(null);
+            }else if(typeof runtime.search==='function'){
+              restoreSelection=runtime.search(displayTitle).then(function(searchResult){
+                if(destroyed||sequence!==navigationSequence)return null;
+                var results=searchResult&&Array.isArray(searchResult.results)?searchResult.results:(runtime.getDiscoveryResults()||[]);
+                var match=-1;
+                for(var i=0;i<results.length;i++)if(normalizeTitle(results[i].title)===wanted){match=Number(results[i].index);break;}
+                if(match<0)throw new Error('Yozora found no exact match for the previously selected title on episode '+route.episode+'. Search returned '+results.length+' result(s).');
+                runtime.selectResult(match);
+                return typeof runtime.resolve==='function'?runtime.resolve():null;
+              });
+            }
           }
           return restoreSelection.then(function(){
             if(destroyed||sequence!==navigationSequence)return null;
