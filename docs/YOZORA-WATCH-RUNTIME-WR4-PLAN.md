@@ -1,10 +1,10 @@
 # WR-4 Implementation Plan — Tsukiro Host Adapter
 
-**Status:** Host audit and WR-4 plan complete; isolated host adapter module and tests added; Yozora channel-owned Worker configuration is merged into the WR-3 feature branch and Runtime 0.1.1 is tagged but not yet published; live fixture and watch-page cutover remain gated  
+**Status:** Host audit and isolated adapter/tests complete; Yozora Runtime 0.1.1 / Loader 1.1.0 published to staging; Tsukiro host-fixture browser acceptance is blocked pending a current preview and successful mount; watch-page cutover remains gated  
 **Date:** 2027-01-01  
 **Branch:** feat/yozora-watch-runtime-host-adapter-v1  
 **Base:** yozora-watch-runtime-architecture-v1  
-**Yozora Runtime:** staging 0.1.0 (loader 1.0.0, Engine 0.6.0)
+**Yozora Runtime:** staging 0.1.1 (loader 1.1.0; Engine version is reported by the release manifest)
 
 ## Objective
 
@@ -45,7 +45,7 @@ The current page therefore still duplicates the responsibilities that WR-2 moved
 
 ### Configuration boundary
 
-The host must not choose providers, provider order, resolver URLs, individual source URLs, vendor script URLs or Runtime asset paths. Runtime channel and release origin are deployment configuration. The Runtime's required Worker/proxy configuration must be supplied through a Yozora-owned, validated configuration contract rather than being reimplemented in watch.html. Yozora PR #46 (https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/46) was squash-merged into the WR-3 feature branch. Runtime 0.1.1 is tagged as `yozora-runtime-v0.1.1` but is not yet published to staging; the host adapter must not be mounted against the current 0.1.0 channel until the compatible release is published.
+The host must not choose providers, provider order, resolver URLs, individual source URLs, vendor script URLs or Runtime asset paths. Runtime channel and release origin are deployment configuration. The Runtime's required Worker/proxy configuration must be supplied through a Yozora-owned, validated configuration contract rather than being reimplemented in watch.html. Yozora PR #46 (https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/46) was squash-merged into the WR-3 feature branch. Runtime 0.1.1 / Loader 1.1.0 is published to the staging distribution Worker. The host adapter must load this channel-owned release; browser mounting remains to be verified.
 
 ## Implementation sequence
 
@@ -53,7 +53,7 @@ The host must not choose providers, provider order, resolver URLs, individual so
 2. **Route/context mapping:** map existing query parameters into contract version 1 media identity, episode metadata, poster and AniList/MAL/TMDB identities. Preserve the current Continue Watching key semantics.
 3. **Progress adapter:** implemented translation of Runtime progress/ended events into the current localStorage record format; retains the resume-restoration guard, 92% completion removal, and 20-record cap. Runtime 0.1.1 PR #46 adds the normalized playback.resume-applied event required to release the resume guard.
 4. **Navigation adapter:** translate normalized next/previous requests into validated same-series episode route updates. Do not guess cross-season episode counts; if host catalogue data cannot establish the target, report navigation unavailable.
-5. **Bootstrap:** pin the staging bootstrap SHA-384 in the candidate host configuration, load it once, mount Runtime 0.1.0 through the staging channel, and surface loader/runtime errors.
+5. **Bootstrap:** pin the staging bootstrap SHA-384 in the candidate host configuration, load it once, mount Runtime 0.1.1 through the staging channel, and surface loader/runtime errors.
 6. **Candidate fixture:** added examples/watch-runtime-host-adapter-fixture.html using the same route/context/progress adapter without replacing the live page. It requires staging Loader 1.1.0 and uses same-origin integrity metadata for diagnostic testing only.
 7. **Tests:** added Node-compatible tests for route parsing, stable identities, resume restoration gating, progress persistence, completion cleanup, navigation event dispatch and teardown. CI wiring added for Node 13.14.0 and Node 22.
 8. **Acceptance:** verify in a browser: loader/version panel; title discovery; title match; Sub/Dub; provider resolution; playback; alternate provider; quality/audio/subtitles/speed; resume; progress persistence; completion removal; episode navigation; refresh/re-entry; failure/offline handling; no duplicate mount/listeners.
@@ -74,9 +74,9 @@ The host must not choose providers, provider order, resolver URLs, individual so
 
 | Gate | Required evidence | Status |
 |---|---|---|
-| Staging loader connection | User confirms loader connects and Runtime mounts | Accepted |
-| Version panel | Runtime/channel/Engine/loader metadata visible | Accepted |
-| Runtime config contract | Worker/proxy configuration supplied without page-owned provider logic | CI passed in Yozora PR #46; merge and staging release pending |
+| Staging loader connection | User confirms the Tsukiro host adapter loads the staging channel and mounts Runtime | Pending — standalone Yozora fixture is not host-adapter acceptance |
+| Version panel | Runtime/channel/Engine/loader metadata visible inside the Tsukiro host fixture | Pending — not yet visible in the reported preview |
+| Runtime config contract | Worker/proxy configuration supplied without page-owned provider logic | Runtime 0.1.1 staging publication verified at Worker deployment level; browser mount pending |
 | Route/context mapping | Stable IDs and metadata tested against real Tsukiro routes | Implemented and unit-tested; browser verification pending |
 | Progress compatibility | Existing Continue Watching records round-trip correctly | Implemented and unit-tested; browser storage verification pending |
 | Navigation adapter | Host route changes only on valid Runtime request | Normalized host event/callback implemented; catalogue route resolver pending |
@@ -101,24 +101,24 @@ This branch may implement and test the isolated adapter and fixture. Do not repl
 
 ## Cross-repository dependency — 2027-01-01
 
-The host audit found that Runtime 0.1.0 requires workerBase at mount time. The consumer must not supply this infrastructure setting. Yozora PR #46 was squash-merged into the WR-3 feature branch at `c748081dd636146e7011dd81f668e28dd60fce3f`; Runtime 0.1.1 / Loader 1.1.0 is prepared and CI-verified. The tag `yozora-runtime-v0.1.1` now exists at `bc13743680ec5e5cf4c9ccba2d08705165888b74`, but the release has not yet been published to staging. The adapter and candidate fixture are implemented in isolation; Tsukiro CI run 53063797391 passed on Node 13.14.0 and Node 22. The Vercel preview was rate-limited, so no live candidate preview is available. The fixture cannot mount until Runtime 0.1.1 / Loader 1.1.0 is published to staging. Until then, the existing Tsukiro watch page and configuration remain unchanged.
+The host audit found that Runtime 0.1.0 requires workerBase at mount time. The consumer must not supply this infrastructure setting. Yozora PR #46 was squash-merged into the WR-3 feature branch at `c748081dd636146e7011dd81f668e28dd60fce3f`; Runtime 0.1.1 / Loader 1.1.0 is prepared and CI-verified. The tag `yozora-runtime-v0.1.1` now exists at `bc13743680ec5e5cf4c9ccba2d08705165888b74`, and the staging publication has since completed (workflow run 53068501119; Cloudflare deployment version `1a814466-d38b-42fc-91fb-ab1ba0e91dec` serves 100% of staging traffic). The adapter and candidate fixture are implemented in isolation; Tsukiro CI run 53063797391 passed on Node 13.14.0 and Node 22. The Vercel preview was rate-limited, so no live candidate preview is available. The staging release is now published; the fixture still requires a live preview and browser verification. Until then, the existing Tsukiro watch page and configuration remain unchanged.
 
 
 ## Initial adapter implementation — 2027-01-01
 
-Added the isolated host adapter and focused tests without editing watch.html or yozora-config.js. The adapter parses the existing route parameters, derives stable media identities, reads the existing Continue Watching key/schema, supplies only host context to the Runtime loader, handles normalized progress/resume/ended events, and dispatches episode-navigation requests back to the host. The adapter requires a pinned SHA-384 loader configuration and intentionally does not accept workerBase or proxyBase from Tsukiro. Live mounting remains blocked until Yozora PR #46 passes CI, Runtime 0.1.1 is published to staging, and the host config is pinned to that release.
+Added the isolated host adapter and focused tests without editing watch.html or yozora-config.js. The adapter parses the existing route parameters, derives stable media identities, reads the existing Continue Watching key/schema, supplies only host context to the Runtime loader, handles normalized progress/resume/ended events, and dispatches episode-navigation requests back to the host. The adapter requires a pinned SHA-384 loader configuration and intentionally does not accept workerBase or proxyBase from Tsukiro. The staging release is published. Live mounting remains unaccepted until the host fixture is previewed and browser-verified.
 
 
 ## Candidate host fixture — 2027-01-01
 
-Added examples/watch-runtime-host-adapter-fixture.html. It loads the isolated adapter, fetches the staging loader integrity metadata, and attempts a mount through the staging channel without passing workerBase or proxyBase from Tsukiro. It uses the existing route parameter names and exercises normalized host events. The fixture is intentionally diagnostic: same-origin integrity metadata is not a production trust anchor, and the live watch.html remains unchanged. The fixture cannot mount successfully against the currently deployed Runtime 0.1.0 / Loader 1.0.0; it requires the Runtime 0.1.1 / Loader 1.1.0 release from Yozora PR #46 to be published to staging.
+Added examples/watch-runtime-host-adapter-fixture.html. It loads the isolated adapter, fetches the staging loader integrity metadata, and attempts a mount through the staging channel without passing workerBase or proxyBase from Tsukiro. It uses the existing route parameter names and exercises normalized host events. The fixture is intentionally diagnostic: same-origin integrity metadata is not a production trust anchor, and the live watch.html remains unchanged. Runtime 0.1.1 / Loader 1.1.0 is now published to staging. The fixture must still demonstrate successful adapter loading and Runtime mount in a live browser.
 
 
 ## Release-loader hardening dependency — 2027-01-01
 
 The Yozora WR-3 loader audit found that a channel pointer could omit its Worker configuration while a caller-supplied endpoint remained in the loader options. Loader 1.1.0 now requires the Yozora-owned `engine` configuration in the channel pointer and rejects missing configuration before loading release assets. The WR-3 branch head `295ebd268477af0a39d0b30101bbd2a836f5d469` passed Node 13.14.0, Node 22 and Worker CI in run [53067182929](https://github.com/alihaideromer-ux/Yozora-Playback-Engine/actions/runs/53067182929). This hardening does not require a Tsukiro adapter API change: the adapter already passes only `channel`, `manifestUrl` and host context to the loader, and does not pass `workerBase` or `proxyBase`.
 
-The tag `yozora-runtime-v0.1.1` points to the Runtime release source commit `bc13743680ec5e5cf4c9ccba2d08705165888b74`; the current WR-3 workflow packages the shared Loader 1.1.0 bootstrap from its release branch, so the post-tag loader validation fix is included in the bootstrap produced by that workflow. Staging publication remains pending. No Tsukiro watch-page cutover or production deployment is authorized.
+The tag `yozora-runtime-v0.1.1` points to the Runtime release source commit `bc13743680ec5e5cf4c9ccba2d08705165888b74`; the current WR-3 workflow packages the shared Loader 1.1.0 bootstrap from its release branch, so the post-tag loader validation fix is included in the bootstrap produced by that workflow. Staging publication completed in workflow run 53068501119. No Tsukiro watch-page cutover or production deployment is authorized.
 
 
 ## Episode navigation boundary — 2027-01-01
