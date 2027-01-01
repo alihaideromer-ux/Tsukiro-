@@ -59,6 +59,8 @@ function log(message){
   events.textContent=(String(message)+'\n'+events.textContent).slice(0,8000);
 }
 var DEFAULT_FIXTURE_TITLE='Frieren: Beyond Journey\'s End';
+var fixtureEntryParams=new URLSearchParams(location.search||'');
+if(fixtureEntryParams.get('source')==='title-page')log('FIXTURE ENTRY · launched by Tsukiro title-page Watch action · '+JSON.stringify({title:fixtureEntryParams.get('title'),episode:fixtureEntryParams.get('episode'),tmdbId:fixtureEntryParams.get('tmdbId'),anilistId:fixtureEntryParams.get('anilistId')}));
 var DEFAULT_FIXTURE_SEARCH='?title=Frieren%3A%20Beyond%20Journey%27s%20End&season=1&episode=1&episodeCount=28&anilistId=154587&malId=52991';
 function fixtureRouteSearch(){
   var params=new URLSearchParams(location.search||'');
