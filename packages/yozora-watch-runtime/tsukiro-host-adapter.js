@@ -117,9 +117,8 @@ function dispatchNavigation(route,data,context){
   var hostSeriesId=context&&context.media?context.media.seriesId:seriesIdentity(route);
   if(raw!==1&&raw!==-1)return {available:false,reason:'invalid-direction',seriesId:hostSeriesId};
   if(data&&data.fromEpisodeId&&context&&context.media&&data.fromEpisodeId!==context.media.episodeId)return {available:false,reason:'stale-episode-context',seriesId:hostSeriesId};
-  if(!route.episodeCount)return {available:false,reason:'episode-count-unknown',seriesId:hostSeriesId};
   var targetEpisode=route.episode+raw;
-  if(targetEpisode<1||targetEpisode>route.episodeCount)return {available:false,reason:'outside-known-season',seriesId:hostSeriesId};
+  if(targetEpisode<1||route.episodeCount&&targetEpisode>route.episodeCount)return {available:false,reason:'outside-known-season',seriesId:hostSeriesId};
   var detail={available:true,direction:raw,season:route.season,episode:route.episode,targetEpisode:targetEpisode,
     episodeCount:route.episodeCount,seriesId:hostSeriesId};
   if(typeof root.CustomEvent==='function'&&root.dispatchEvent){
@@ -205,8 +204,22 @@ function mount(options){
             targetEpisode:route.episode,episodeCount:route.episodeCount,seriesId:context.media.seriesId,
             episodeId:context.media.episodeId,context:context};
           if(typeof root.CustomEvent==='function'&&root.dispatchEvent)root.dispatchEvent(new root.CustomEvent('tsukiro:episode-navigation-applied',{detail:navigation}));
-          if(typeof options.onNavigate==='function')options.onNavigate(navigation,route,context);
-          return navigation;
+          var restoreSelection=Promise.resolve();
+          if(runtime&&displayTitle&&typeof runtime.search==='function'&&typeof runtime.getDiscoveryResults==='function'){
+            restoreSelection=runtime.search(displayTitle).then(function(){
+              if(destroyed||sequence!==navigationSequence)return null;
+              var results=runtime.getDiscoveryResults()||[],wanted=displayTitle.toLowerCase().trim(),match=-1;
+              for(var i=0;i<results.length;i++)if(text(results[i].title).toLowerCase().trim()===wanted){match=Number(results[i].index);break;}
+              if(match<0)throw new Error('Yozora could not restore the previously selected title for the next episode.');
+              runtime.selectResult(match);
+              return typeof runtime.resolve==='function'?runtime.resolve():null;
+            });
+          }
+          return restoreSelection.then(function(){
+            if(destroyed||sequence!==navigationSequence)return null;
+            if(typeof options.onNavigate==='function')options.onNavigate(navigation,route,context);
+            return navigation;
+          });
         }).catch(function(error){
           if(typeof options.onEvent==='function')try{options.onEvent({eventVersion:1,type:'host.navigation-error',media:context.media,data:{message:text(error&&error.message||error)}});}catch(ignore){}
           return null;
@@ -225,14 +238,16 @@ function mount(options){
   }).then(function(instance){
     if(destroyed){if(instance&&typeof instance.destroy==='function')instance.destroy();throw new Error('Tsukiro host adapter was destroyed during Runtime mount.');}
     runtime=instance;
-    return {
+    var hostApi={
       runtime:runtime,
-      context:context,
       route:route,
+      getContext:function(){return context;},
       getProgressKey:function(){return key;},
-      destroy:function(){if(destroyed)return;destroyed=true;if(runtime&&typeof runtime.destroy==='function')runtime.destroy();runtime=null;releaseTarget();},
+      destroy:function(){if(destroyed)return;destroyed=true;navigationSequence++;if(runtime&&typeof runtime.destroy==='function')runtime.destroy();runtime=null;releaseTarget();},
       getRuntimeInfo:function(){return runtime&&runtime.getRuntimeInfo?runtime.getRuntimeInfo():null;}
     };
+    Object.defineProperty(hostApi,'context',{enumerable:true,get:function(){return context;}});
+    return hostApi;
   }).catch(function(error){
     releaseTarget();
     if(!destroyed&&target){

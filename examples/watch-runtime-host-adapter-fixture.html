@@ -92,7 +92,7 @@ fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json',{cache:'no-store',credenti
     },
     resolveEpisode:function(request){
       var route=request.route,targetEpisode=route.episode+request.direction;
-      if(!route.episodeCount||targetEpisode<1||targetEpisode>route.episodeCount)return Promise.resolve(null);
+      if(targetEpisode<1||route.episodeCount&&targetEpisode>route.episodeCount)return Promise.resolve(null);
       return Promise.resolve({season:route.season,episode:targetEpisode,episodeCount:route.episodeCount,episodeName:'Episode '+targetEpisode});
     },
     onNavigate:function(data,route,context){

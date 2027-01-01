@@ -15,8 +15,12 @@ function makeStorage(initial){
 }
 function makeHarness(){
   var mountOptions=null,destroyed=0,dispatched=[];
-  var runtime={context:null,destroy:function(){destroyed++;},getRuntimeInfo:function(){return {runtimeVersion:'0.1.1'};},
+  var runtime={context:null,searchCalls:[],selectedIndex:null,resolved:0,destroy:function(){destroyed++;},getRuntimeInfo:function(){return {runtimeVersion:'0.1.1'};},
     updateContext:function(next){this.context=next;return this;},
+    search:function(query){this.searchCalls.push(query);return Promise.resolve({count:1});},
+    getDiscoveryResults:function(){return [{index:0,title:'Frieren'}];},
+    selectResult:function(index){this.selectedIndex=index;return {title:'Frieren'};},
+    resolve:function(){this.resolved++;return Promise.resolve({provider:'Xanime'});},
     requestEpisodeNavigation:function(direction){var media=this.context.media;return mountOptions.onEvent({eventVersion:1,type:'episode.navigation-requested',media:{seriesId:media.seriesId,episodeId:media.episodeId},data:{direction:direction,fromEpisodeId:media.episodeId,episode:media.episode}});}};
   var win={
     URL:URL,URLSearchParams:URLSearchParams,Date:Date,Promise:Promise,Error:Error,Number:Number,String:String,Object:Object,Array:Array,isFinite:isFinite,
@@ -83,7 +87,7 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   assert.strictEqual(storage.read().length,0,'completed episodes must be removed from Continue Watching');
 
   mounted.onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:1}});
-  assert.strictEqual(h.dispatched.length,0,'navigation must not guess when episode count is unknown');
+  assert.strictEqual(h.dispatched.length,1,'sequential navigation may proceed without an episode-count upper bound');
   mounted.onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:0}});
   assert.strictEqual(h.dispatched.length,0,'invalid directions must be rejected');
   var navigationCalls=[];
@@ -119,6 +123,9 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   assert.strictEqual(applied.available,true);
   assert.strictEqual(connected.context.media.episodeId,'tmdb-100_s1_e3');
   assert.strictEqual(connected.runtime.context.media.episodeId,'tmdb-100_s1_e3','updated host context must be returned to Yozora Runtime');
+  assert.deepStrictEqual(connected.runtime.searchCalls,['Frieren'],'Yozora must restore the selected title after episode context changes');
+  assert.strictEqual(connected.runtime.selectedIndex,0);
+  assert.strictEqual(connected.runtime.resolved,1,'Yozora must resolve the new episode after restoring the selected title');
   assert.notStrictEqual(connected.context.media.episodeId,priorEpisodeId);
   assert.strictEqual(connected.route.episode,3);
   assert.strictEqual(navigationCalls[navigationCalls.length-1].data.targetEpisode,3);
