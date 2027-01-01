@@ -335,3 +335,12 @@ Scope remains the staging fixture/host-adapter branch. No watch.html, yozora-con
 The resume-ordering regression and its follow-up test correction passed Unified system tests run [53136212760](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53136212760). All five jobs passed: host adapter on Node 13.14.0 and Node 22, playback engine on both Node versions, and proxy-worker.
 
 Cloudflare Pages deployed the latest branch head `067dc156b8093fceeae2b68d2a482d5b2c547b5c` successfully as deployment `11eb7e7d-3a84-446b-9760-c1590a5e27eb`; the branch alias now points to that deployment: https://feat-yozora-watch-runtime-ho.tsukiro-pr-preview.pages.dev. This is a staging preview only. The user must verify in Vivo Browser that the refreshed title-page-launched fixture resumes from the saved position. PR #18 remains draft/open/unmerged.
+
+
+## Title-page resume route continuity — 2027-01-01
+
+A follow-up edge case was closed: after host episode navigation, the fixture rewrites its URL. That rewrite now preserves `source=title-page` when the session originated from the real title-page Watch action, ensuring a refresh on a later episode still runs the automatic discovery/resolution and resume-preparation path. A regression assertion covers preservation of this entry mode.
+
+Unified system tests run [53136428632](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53136428632) completed all five test steps successfully: host adapter on Node 13.14.0 and Node 22, playback engine on both Node versions, and proxy-worker. Cloudflare Pages successfully deployed code head `3dd5c09c933c73d1f6c1ebe5e79467817f1994e0` as `23633e4e-5425-45ab-bf3f-78ee25bcbede`; the branch alias points to that preview: https://feat-yozora-watch-runtime-ho.tsukiro-pr-preview.pages.dev.
+
+Browser acceptance is still pending for saved-position restoration after refresh. The user should test in Vivo Browser by letting the episode play long enough to save progress, refreshing the same fixture URL, and checking that the resumed playback position is retained. This remains staging fixture acceptance only; actual Watch Page integration and production Continue Watching remain deferred. PR #18 stays draft/open/unmerged, with no production or Android changes.
