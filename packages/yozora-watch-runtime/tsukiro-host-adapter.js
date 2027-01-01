@@ -1,0 +1,203 @@
+(function(root){
+'use strict';
+var STORAGE_KEY='tsukiro_continue_watching_v1';
+var loaderPromise=null;
+function text(value){return String(value==null?'':value);}
+function positive(value,fallback){
+  var number=Number(value);
+  return isFinite(number)&&number>0?Math.floor(number):fallback;
+}
+function slug(value){
+  return text(value).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'unknown-title';
+}
+function parseRoute(search){
+  var params=new URLSearchParams(search==null?(root.location&&root.location.search||''):search);
+  var title=text(params.get('title')||'Unknown anime').trim();
+  var tmdbId=text(params.get('tmdbId')||'').trim();
+  var anilistId=text(params.get('anilistId')||'').trim();
+  var malId=text(params.get('malId')||'').trim();
+  return {
+    title:title,
+    season:positive(params.get('season'),1),
+    episode:positive(params.get('episode'),1),
+    episodeName:text(params.get('name')||('Episode '+positive(params.get('episode'),1))),
+    poster:text(params.get('poster')||''),
+    tmdbId:tmdbId||null,
+    anilistId:anilistId||null,
+    malId:malId||null,
+    episodeCount:positive(params.get('episodeCount'),null),
+    mode:params.get('mode')==='dub'?'dub':'sub'
+  };
+}
+function seriesIdentity(route){
+  if(route.tmdbId)return 'tmdb-'+route.tmdbId;
+  if(route.anilistId)return 'anilist-'+route.anilistId;
+  if(route.malId)return 'mal-'+route.malId;
+  return 'title-'+slug(route.title);
+}
+function progressKey(route){
+  return (route.tmdbId||slug(route.title))+'_'+route.season+'_'+route.episode;
+}
+function buildContext(route,entry){
+  return {
+    contractVersion:1,
+    media:{
+      title:route.title,
+      seriesId:seriesIdentity(route),
+      episodeId:seriesIdentity(route)+'_s'+route.season+'_e'+route.episode,
+      season:route.season,
+      episode:route.episode,
+      episodeTitle:route.episodeName,
+      poster:route.poster,
+      identities:{anilistId:route.anilistId,malId:route.malId,tmdbId:route.tmdbId}
+    },
+    playback:{resumeAt:entry&&Number(entry.position)>5?Number(entry.position):0,mode:route.mode}
+  };
+}
+function storageOrDefault(storage){
+  if(storage)return storage;
+  try{return root.localStorage||null;}catch(ignore){return null;}
+}
+function readProgress(storage){
+  try{
+    var value=storage&&storage.getItem(STORAGE_KEY);
+    var parsed=JSON.parse(value||'[]');
+    return Array.isArray(parsed)?parsed:[];
+  }catch(ignore){return [];}
+}
+function writeProgress(storage,items){
+  try{if(storage)storage.setItem(STORAGE_KEY,JSON.stringify(items.slice(0,20)));return true;}
+  catch(ignore){return false;}
+}
+function findProgress(storage,key){
+  var items=readProgress(storage);
+  for(var i=0;i<items.length;i++)if(items[i]&&items[i].key===key)return items[i];
+  return null;
+}
+function validateRuntimeConfig(config){
+  if(!config||!['staging','stable'].includes(config.channel))throw new Error('A Yozora Runtime channel is required.');
+  var manifest,loader;
+  try{manifest=new URL(config.manifestUrl);loader=new URL(config.loaderUrl);}
+  catch(error){throw new Error('Yozora Runtime distribution URLs are invalid.');}
+  if(manifest.protocol!=='https:'||loader.protocol!=='https:'||manifest.origin!==loader.origin)throw new Error('Yozora Runtime loader and channel must share a trusted HTTPS origin.');
+  var expected=config.channel==='staging'?'yozora-watch-runtime-staging.alihaideromer.workers.dev':'yozora-watch-runtime.alihaideromer.workers.dev';
+  if(manifest.hostname!==expected||loader.hostname!==expected)throw new Error('Yozora Runtime channel origin does not match its configured environment.');
+  if(loader.pathname!=='/bootstrap/yozora-watch-loader.js'||manifest.pathname!=='/channels/'+config.channel+'.json')throw new Error('Yozora Runtime distribution paths are invalid.');
+  if(!/^sha384-[A-Za-z0-9+/=]+$/.test(text(config.loaderIntegrity)))throw new Error('A pinned SHA-384 Runtime loader integrity value is required.');
+  if(config.loaderVersion&&config.loaderVersion!=='1.1.0')throw new Error('This host adapter requires Runtime Loader 1.1.0 or later.');
+  return {channel:config.channel,manifestUrl:manifest.href,loaderUrl:loader.href,loaderIntegrity:text(config.loaderIntegrity),loaderVersion:text(config.loaderVersion||'1.1.0')};
+}
+function ensureLoader(config){
+  if(root.YozoraWatchRuntimeLoader&&typeof root.YozoraWatchRuntimeLoader.mount==='function'){
+    if(root.YozoraWatchRuntimeLoader.version&&root.YozoraWatchRuntimeLoader.version!==config.loaderVersion)return Promise.reject(new Error('Loaded Yozora Runtime Loader version does not match host configuration.'));
+    return Promise.resolve(root.YozoraWatchRuntimeLoader);
+  }
+  if(loaderPromise)return loaderPromise;
+  loaderPromise=new Promise(function(resolve,reject){
+    var script=root.document.createElement('script');
+    script.src=config.loaderUrl;
+    script.integrity=config.loaderIntegrity;
+    script.crossOrigin='anonymous';
+    script.referrerPolicy='no-referrer';
+    script.async=true;
+    script.onload=function(){
+      var loader=root.YozoraWatchRuntimeLoader;
+      if(!loader||typeof loader.mount!=='function'){reject(new Error('Yozora Runtime Loader did not register.'));return;}
+      if(loader.version&&loader.version!==config.loaderVersion){reject(new Error('Loaded Yozora Runtime Loader version does not match host configuration.'));return;}
+      resolve(loader);
+    };
+    script.onerror=function(){reject(new Error('Pinned Yozora Runtime Loader failed its integrity or network check.'));};
+    root.document.head.appendChild(script);
+  }).catch(function(error){loaderPromise=null;throw error;});
+  return loaderPromise;
+}
+function dispatchNavigation(route,data){
+  var detail={direction:Number(data&&data.direction)<0?-1:1,season:route.season,episode:route.episode,
+    episodeCount:route.episodeCount,seriesId:seriesIdentity(route)};
+  if(typeof root.CustomEvent==='function'&&root.dispatchEvent){
+    root.dispatchEvent(new root.CustomEvent('tsukiro:episode-navigation-requested',{detail:detail}));
+  }
+  return detail;
+}
+function mount(options){
+  options=options||{};
+  var target=options.target;
+  if(typeof target==='string')target=root.document&&root.document.querySelector(options.target);
+  if(!target||typeof target.appendChild!=='function')return Promise.reject(new Error('Tsukiro host adapter requires a valid Runtime mount target.'));
+  var config;
+  try{config=validateRuntimeConfig(options.runtimeConfig||root.TSUKIRO_YOZORA_CONFIG&&root.TSUKIRO_YOZORA_CONFIG.runtime);}
+  catch(error){return Promise.reject(error);}
+  var storage=storageOrDefault(options.storage);
+  var route=parseRoute(options.search);
+  var key=progressKey(route);
+  var resumeEntry=findProgress(storage,key);
+  var resumeAt=resumeEntry&&Number(resumeEntry.position)>5?Number(resumeEntry.position):0;
+  var resumeRestored=resumeAt<=0;
+  var context=buildContext(route,resumeEntry);
+  var runtime=null,destroyed=false;
+  function removeCurrentProgress(){
+    var items=readProgress(storage).filter(function(item){return !item||item.key!==key;});
+    writeProgress(storage,items);
+  }
+  function persist(position,duration){
+    position=Number(position)||0;duration=Number(duration)||0;
+    if(destroyed||resumeAt>0&&!resumeRestored||!duration||!isFinite(duration)||position<1)return false;
+    var items=readProgress(storage).filter(function(item){return !item||item.key!==key;});
+    if(position/duration>=0.92){writeProgress(storage,items);return true;}
+    items.unshift({key:key,tmdbId:route.tmdbId||'',title:route.title,season:route.season,episode:route.episode,
+      episodeName:route.episodeName,poster:route.poster,position:Math.floor(position),duration:Math.floor(duration),updatedAt:Date.now()});
+    writeProgress(storage,items);
+    return true;
+  }
+  function handleEvent(event){
+    if(!event||event.eventVersion!==1||destroyed)return;
+    if(event.type==='discovery.selected'&&event.data&&event.data.title){
+      route.title=text(event.data.title);
+      var nextKey=progressKey(route);
+      if(nextKey!==key)key=nextKey;
+    }
+    if(event.type==='playback.resume-applied')resumeRestored=true;
+    if(event.type==='diagnostic.summary'&&event.data&&event.data.category==='resume'&&event.data.code==='resume-failed')resumeRestored=true;
+    if(event.type==='playback.progress'&&event.data)persist(event.data.position,event.data.duration);
+    if(event.type==='playback.ended'&&event.data)persist(event.data.position,event.data.duration);
+    if(event.type==='episode.navigation-requested'){
+      if(typeof options.onNavigate==='function')options.onNavigate(event.data||{},route);
+      else dispatchNavigation(route,event.data||{});
+    }
+    if(typeof options.onEvent==='function')try{options.onEvent(event);}catch(ignore){}
+  }
+  return ensureLoader(config).then(function(loader){
+    if(destroyed)throw new Error('Tsukiro host adapter was destroyed before Runtime mount.');
+    return loader.mount({target:target,channel:config.channel,manifestUrl:config.manifestUrl,context:context,onEvent:handleEvent});
+  }).then(function(instance){
+    if(destroyed){if(instance&&typeof instance.destroy==='function')instance.destroy();throw new Error('Tsukiro host adapter was destroyed during Runtime mount.');}
+    runtime=instance;
+    return {
+      runtime:runtime,
+      context:context,
+      route:route,
+      progressKey:key,
+      destroy:function(){if(destroyed)return;destroyed=true;if(runtime&&typeof runtime.destroy==='function')runtime.destroy();runtime=null;},
+      getRuntimeInfo:function(){return runtime&&runtime.getRuntimeInfo?runtime.getRuntimeInfo():null;}
+    };
+  }).catch(function(error){
+    if(!destroyed&&target){
+      while(target.firstChild)target.removeChild(target.firstChild);
+      var message=root.document.createElement('p');
+      message.setAttribute('role','alert');
+      message.textContent='Yozora Watch Runtime is unavailable. Return to the catalogue and try again.';
+      target.appendChild(message);
+    }
+    if(typeof options.onError==='function')try{options.onError(error);}catch(ignore){}
+    throw error;
+  });
+}
+root.TsukiroYozoraHostAdapter={
+  version:'1.0.0',
+  mount:mount,
+  parseRoute:parseRoute,
+  buildContext:buildContext,
+  progressKey:progressKey,
+  readProgress:readProgress
+};
+})(typeof window!=='undefined'?window:this);
