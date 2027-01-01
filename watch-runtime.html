@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050505">
+<title>Tsukiro · Watch</title>
+<style>
+:root{color-scheme:dark;background:#050505;color:#f4f4f5;font:14px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;padding:22px;max-width:1040px;margin-inline:auto}
+.note{color:#a1a1aa;font-size:12px;line-height:1.6;margin:0 0 16px}
+#fixture-status{padding:10px 12px;border:1px solid #333;border-radius:8px;margin:0 0 16px}
+#fixture-status[data-state=error]{border-color:#a44;color:#fca5a5}
+#runtime-version-panel{border:1px solid #3a3a42;border-radius:10px;background:#151518;padding:12px 14px;margin:0 0 16px}
+#runtime-version-panel h2{font-size:13px;margin:0 0 10px;color:#f4f4f5}
+#runtime-version-panel dl{display:grid;grid-template-columns:minmax(130px,1fr) 2fr;gap:6px 14px;margin:0;font-size:12px}
+#runtime-version-panel dt{color:#a1a1aa}#runtime-version-panel dd{margin:0;color:#f4f4f5;overflow-wrap:anywhere}
+#runtime-version-panel[data-state=pending]{color:#a1a1aa}
+@media(max-width:480px){#runtime-version-panel dl{grid-template-columns:1fr;gap:2px}#runtime-version-panel dd{margin-bottom:7px}}
+#fixture-events{border-top:1px solid #29292f;margin-top:18px;padding-top:12px;color:#a1a1aa;font:11px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}
+ .watch-header{display:flex;align-items:center;gap:14px;margin:0 0 18px}.watch-header a{color:#eee;text-decoration:none;border:1px solid #333;border-radius:8px;padding:8px 11px}.watch-header strong{font-size:14px;letter-spacing:.1em}.watch-header p{margin:3px 0 0;color:#a1a1aa;font-size:12px}
+</style>
+</head>
+<body>
+<header class="watch-header"><a href="index.html" aria-label="Back to catalogue">‹ Catalogue</a><div><strong>TSUKIRO / WATCH</strong><p id="watch-route-label">Preparing your episode…</p></div></header>
+<section id="runtime-version-panel" data-state="pending" aria-labelledby="runtime-version-heading"><h2 id="runtime-version-heading">Playback Runtime</h2><dl><dt>Status</dt><dd id="runtime-version-status">Waiting for Runtime metadata…</dd></dl></section>
+<p id="fixture-status" role="status" aria-live="polite">Preparing the Yozora host adapter…</p>
+<main id="yozora-watch-root"></main>
+<pre id="fixture-events" aria-label="Runtime event log"></pre>
+<script src="packages/yozora-watch-runtime/tsukiro-host-adapter.js"></script>
+<script>
+(function(){
+'use strict';
+var fixtureEntryParams=new URLSearchParams(location.search||'');
+var IS_PREVIEW=/\.tsukiro-pr-preview\.pages\.dev$/i.test(location.hostname);
+var requestedChannel=fixtureEntryParams.get('watchRuntimeChannel');
+var CHANNEL=IS_PREVIEW&&requestedChannel!=='stable'?'staging':'stable';
+var DISTRIBUTION=CHANNEL==='staging'?'https://yozora-watch-runtime-staging.alihaideromer.workers.dev':'https://yozora-watch-runtime.alihaideromer.workers.dev';
+var status=document.getElementById('fixture-status');
+var events=document.getElementById('fixture-events');
+var target=document.getElementById('yozora-watch-root');
+var versionPanel=document.getElementById('runtime-version-panel');
+var versionStatus=document.getElementById('runtime-version-status');
+var host=null;
+function renderRuntimeVersion(info){
+  if(!info||!info.releaseInfo){versionPanel.setAttribute('data-state','missing');versionStatus.textContent='Runtime mounted, but release metadata was not exposed.';return;}
+  var release=info.releaseInfo;
+  var rows=[
+    ['Runtime version',release.version||info.runtimeVersion||'Unknown'],
+    ['Release channel',release.channel||'Unknown'],
+    ['Loader',release.loaderVersion||'Unknown'],
+    ['Host contract','v'+info.hostContractVersion+' · '+(info.hostContractVersion>=Number(release.hostContract.min)&&info.hostContractVersion<=Number(release.hostContract.max)?'compatible':'incompatible')],
+    ['Engine version',release.engineVersion||'Not reported'],
+    ['Engine compatibility',(release.engineCompatibility&&release.engineCompatibility.min||'?')+' to <'+(release.engineCompatibility&&release.engineCompatibility.maxExclusive||'?')],
+    ['Release status',release.fallbackUsed?'Last-known-good fallback':'Active release']
+  ];
+  var list=versionPanel.querySelector('dl');
+  while(list.firstChild)list.removeChild(list.firstChild);
+  rows.forEach(function(pair){var label=document.createElement('dt');label.textContent=pair[0];var value=document.createElement('dd');value.textContent=pair[1];list.appendChild(label);list.appendChild(value);});
+  versionPanel.setAttribute('data-state','ready');
+}
+function log(message){
+  events.textContent=(String(message)+'\n'+events.textContent).slice(0,8000);
+}
+var DEFAULT_FIXTURE_TITLE='Frieren: Beyond Journey\'s End';
+if(fixtureEntryParams.get('source')==='title-page')log('WATCH ENTRY · launched by Tsukiro title-page Watch action · '+JSON.stringify({title:fixtureEntryParams.get('title'),episode:fixtureEntryParams.get('episode'),tmdbId:fixtureEntryParams.get('tmdbId'),anilistId:fixtureEntryParams.get('anilistId')}));
+function fixtureRouteSearch(){
+  var params=new URLSearchParams(location.search||'');
+  if(!params.get('title'))return null;
+  return location.search;
+}
+function persistWatchRoute(route){
+  var params=new URLSearchParams();
+  params.set('title',route.title||'Unknown anime');
+  params.set('season',String(route.season||1));
+  params.set('episode',String(route.episode||1));
+  if(route.episodeCount)params.set('episodeCount',String(route.episodeCount));
+  if(route.anilistId)params.set('anilistId',String(route.anilistId));
+  if(route.malId)params.set('malId',String(route.malId));
+  if(route.tmdbId)params.set('tmdbId',String(route.tmdbId));
+  if(route.episodeName)params.set('name',String(route.episodeName));
+  if(route.poster)params.set('poster',String(route.poster));
+  if(route.mode==='dub')params.set('mode','dub');
+  if(fixtureEntryParams.get('source')==='title-page')params.set('source','title-page');
+  if(fixtureEntryParams.get('watchRuntimeHostAdapter')==='1')params.set('watchRuntimeHostAdapter','1');
+  if(fixtureEntryParams.get('watchRuntimeChannel')==='stable')params.set('watchRuntimeChannel','stable');
+  var search='?'+params.toString();
+  if(window.history&&typeof window.history.replaceState==='function'){
+    window.history.replaceState({fixture:true},'',location.pathname+search+location.hash);
+  }
+  log('WATCH ROUTE SAVED · '+search);
+}
+function normalizeFixtureTitle(value){
+  return String(value||'').toLowerCase().normalize('NFKC').normalize('NFKD')
+    .replace(/[\\u0300-\\u036f]/g,'').replace(/[^\\p{L}\\p{N}]+/gu,' ').trim();
+}
+function fixtureTitleAliases(item){
+  if(!item||typeof item!=='object')return [];
+  var aliases=[item.title,item.english,item.englishTitle,item.english_title,item.romaji,item.romajiTitle,
+    item.romaji_title,item.native,item.nativeTitle,item.native_title,item.japanese,item.japaneseTitle,
+    item.japanese_title,item.canonicalTitle,item.alternativeTitle];
+  ['aliases','titles','synonyms'].forEach(function(key){
+    var value=item[key];
+    if(Array.isArray(value))aliases=aliases.concat(value);
+    else if(value&&typeof value==='object')aliases=aliases.concat(Object.keys(value).map(function(k){return value[k];}));
+  });
+  return aliases.filter(function(value,index){return typeof value==='string'&&value.trim()&&aliases.indexOf(value)===index;});
+}
+function sameFixtureIdentity(candidate,item){
+  if(!candidate||!item)return false;
+  var candidateId=Number(candidate.id||candidate.anilistId||candidate.anilist_id)||0;
+  var itemId=Number(item.id||item.anilistId||item.anilist_id)||0;
+  var candidateMal=Number(candidate.malId||candidate.mal_id)||0;
+  var itemMal=Number(item.malId||item.mal_id)||0;
+  if(candidateId&&itemId&&candidateId===itemId)return true;
+  if(candidateMal&&itemMal&&candidateMal===itemMal)return true;
+  var candidateProviderId=String(candidate.providerId||candidate.provider_id||'');
+  var itemProviderId=String(item.providerId||item.provider_id||'');
+  return !!(candidateProviderId&&itemProviderId&&candidateProviderId===itemProviderId&&
+    (!candidate.provider||!item.provider||candidate.provider===item.provider));
+}
+function autoStartTitlePage(instance){
+  if(fixtureEntryParams.get('source')!=='title-page')return Promise.resolve(null);
+  var title=String(fixtureEntryParams.get('title')||'').trim();
+  var runtime=instance&&instance.runtime;
+  if(!title||!runtime||typeof runtime.search!=='function'||typeof runtime.selectResult!=='function'||typeof runtime.resolve!=='function'){
+    log('AUTO-START UNAVAILABLE · title or Runtime discovery controls missing');
+    return Promise.resolve(null);
+  }
+  var anilistId=Number(fixtureEntryParams.get('anilistId'))||0;
+  var malId=Number(fixtureEntryParams.get('malId'))||0;
+  // Tsukiro already hands off the canonical AniList/MAL identity. Mirror the Lab's
+  // fast path: select that identity directly, then resolve providers. Do not run a
+  // second title-discovery pass before playback when the identity is already known.
+  if(anilistId&&runtime.stream&&typeof runtime.stream.select==='function'){
+    var directItem={title:title,id:anilistId,malId:malId,provider:'AniList'};
+    var selectedTitle=title;
+    var resumeAt=typeof instance.prepareResumeForTitle==='function'?instance.prepareResumeForTitle(selectedTitle):0;
+    status.textContent=resumeAt>0?'Known title identity found. Restoring saved position and resolving providers…':'Known AniList identity received. Resolving providers directly…';
+    log('AUTO-START FAST PATH · using handed-off AniList identity without title discovery · '+JSON.stringify({title:title,anilistId:anilistId,malId:malId,episode:fixtureEntryParams.get('episode'),resumeAt:resumeAt}));
+    try{
+      runtime.stream.select(directItem);
+      runtime.selected=runtime.stream.selected||directItem;
+    }catch(selectionError){
+      log('AUTO-START FAST PATH FAILED · '+(selectionError&&selectionError.message||String(selectionError))+' · falling back to Runtime title discovery');
+    }
+    if(runtime.selected&&Number(runtime.selected.id)===anilistId){
+      log('AUTO-START · canonical AniList identity applied · '+selectedTitle);
+      return Promise.resolve(runtime.resolve()).then(function(resolved){
+        log('AUTO-START RESOLVE · '+JSON.stringify({title:selectedTitle,episode:fixtureEntryParams.get('episode'),resolved:!!resolved,fastPath:true}));
+        if(resolved)status.textContent='Title identity and episode resolved. Playback is starting.';
+        else status.textContent='Title selected, but episode resolution did not return a source. Check provider diagnostics.';
+        return resolved;
+      });
+    }
+  }
+  status.textContent='Title received from Tsukiro. Finding the right Yozora identity…';
+  log('AUTO-START · no trusted AniList identity available; using Runtime confidence discovery · '+title);
+  // Name-only handoffs retain the full confidence/alias discovery fallback.
+  return Promise.resolve(runtime.search(title,{autoSelect:true,waitForAll:true})).then(function(result){
+    // Runtime.search() exposes display-safe results, while the confidence-selected
+    // provider identity is retained on runtime.selected and the full raw catalogue
+    // candidates remain on runtime.results. Resolve from that canonical selection,
+    // matching it back to the raw result index required by selectResult().
+    var visibleResults=typeof runtime.getDiscoveryResults==='function'?runtime.getDiscoveryResults():[];
+    var rawResults=Array.isArray(runtime.results)?runtime.results:[];
+    var candidate=result&&result.selected||runtime.selected||
+      (runtime.stream&&runtime.stream.selected)||null;
+    var match=-1;
+    if(candidate){
+      for(var i=0;i<rawResults.length;i++){
+        if(rawResults[i]===candidate){match=i;break;}
+      }
+      if(match<0){
+        for(var identityIndex=0;identityIndex<rawResults.length;identityIndex++){
+          if(sameFixtureIdentity(candidate,rawResults[identityIndex])){match=identityIndex;break;}
+        }
+      }
+      if(match<0){
+        var candidateAliases=fixtureTitleAliases(candidate).map(normalizeFixtureTitle);
+        for(var aliasIndex=0;aliasIndex<rawResults.length;aliasIndex++){
+          var resultAliases=fixtureTitleAliases(rawResults[aliasIndex]).map(normalizeFixtureTitle);
+          if(resultAliases.some(function(alias){return candidateAliases.indexOf(alias)!==-1;})){
+            match=aliasIndex;break;
+          }
+        }
+      }
+    }
+    if(match<0){
+      log('AUTO-START STOPPED · Runtime did not expose a confident selectable identity · '+JSON.stringify({
+        title:title,resultCount:rawResults.length,visibleResultCount:visibleResults.length,
+        autoSelected:!!(result&&result.autoSelected),candidate: candidate?{title:candidate.title,provider:candidate.provider,score:candidate.score,aliases:fixtureTitleAliases(candidate)}:null,
+        candidates:visibleResults.slice(0,5).map(function(item){return {title:item.title,score:item.score,provider:item.provider};})
+      }));
+      status.textContent=rawResults.length?
+        'Yozora found possible title matches, but Runtime did not expose a confident selectable identity. Check discovery diagnostics.':
+        'Yozora could not find a title identity. Check discovery diagnostics.';
+      return null;
+    }
+    var selectedItem=rawResults[match],selectedTitle=selectedItem.title||candidate&&candidate.title||title;
+    var selectableIndex=match;
+    var resumeAt=typeof instance.prepareResumeForTitle==='function'?instance.prepareResumeForTitle(selectedTitle):0;
+    log('AUTO-START · confident identity mapped to selectable result · '+JSON.stringify({
+      requestedTitle:title,selectedTitle:selectedTitle,index:selectableIndex,score:selectedItem.score,
+      provider:selectedItem.provider,aliases:fixtureTitleAliases(selectedItem),resumeAt:resumeAt
+    }));
+    runtime.selectResult(selectableIndex);
+    log('AUTO-START · Runtime-selected identity applied · '+selectedTitle);
+    status.textContent=resumeAt>0?'Saved position found ('+Math.floor(resumeAt)+'s). Resolving episode and restoring playback…':'Confident title selected. Resolving the episode automatically…';
+    return Promise.resolve(runtime.resolve()).then(function(resolved){
+      log('AUTO-START RESOLVE · '+JSON.stringify({title:selectedTitle,episode:fixtureEntryParams.get('episode'),resolved:!!resolved}));
+      if(resolved)status.textContent='Title identity and episode resolved. Playback is starting.';
+      else status.textContent='Title selected, but episode resolution did not return a source. Check provider diagnostics.';
+      return resolved;
+    });
+  }).catch(function(error){
+    log('AUTO-START ERROR · '+(error&&error.message||String(error)));
+    status.textContent='Automatic title start failed · '+(error&&error.message||String(error));
+    return null;
+  });
+}
+function fail(error){
+  status.setAttribute('data-state','error');
+  status.textContent='Watch Page runtime failed: '+(error&&error.message||String(error));
+  var fallback=document.createElement('a');
+  fallback.href='watch.html'+location.search+(location.search?'&':'?')+'legacyPlayer=1';
+  fallback.textContent='Open legacy player';
+  fallback.style.cssText='display:inline-block;margin-top:10px;color:#fff;text-decoration:underline';
+  status.appendChild(document.createElement('br'));
+  status.appendChild(fallback);
+  log('ERROR · '+(error&&error.message||String(error)));
+  console.error('[Tsukiro Watch Page]',error);
+}
+if(!window.TsukiroYozoraHostAdapter){fail(new Error('Host adapter script did not register.'));return;}
+var watchRouteSearch=fixtureRouteSearch();
+if(!watchRouteSearch){
+  fail(new Error('No title was supplied. Return to the catalogue and choose an episode.'));
+  return;
+}
+var routeLabel=document.getElementById('watch-route-label');
+if(routeLabel)routeLabel.textContent=(fixtureEntryParams.get('title')||'Anime')+' · Season '+(fixtureEntryParams.get('season')||'1')+' · Episode '+(fixtureEntryParams.get('episode')||'1');
+fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json',{cache:'no-store',credentials:'omit'})
+.then(function(response){
+  if(!response.ok)throw new Error('Could not read active-channel loader metadata · HTTP '+response.status);
+  return response.json();
+})
+.then(function(metadata){
+  if(!metadata||metadata.loaderVersion!=='1.1.0'||metadata.path!=='/bootstrap/yozora-watch-loader.js'){
+    throw new Error('The active channel must publish Runtime Loader 1.1.0 before the Watch Page can mount.');
+  }
+  return window.TsukiroYozoraHostAdapter.mount({
+    target:target,
+    runtimeConfig:{
+      channel:CHANNEL,
+      manifestUrl:DISTRIBUTION+'/channels/'+CHANNEL+'.json',
+      loaderUrl:DISTRIBUTION+metadata.path,
+      loaderIntegrity:metadata.integrity,
+      loaderVersion:metadata.loaderVersion
+    },
+    search:watchRouteSearch,
+    onEvent:function(event){
+      if(event.type==='runtime.ready')status.textContent='Yozora Playback Runtime connected.';
+      if(event.type==='runtime.error')status.textContent='Runtime reported an error · '+event.data.message;
+      if(event.type==='playback.resume-applied')log('PLAYER RESUME APPLIED · '+JSON.stringify(event.data||{}));
+      if(event.type==='diagnostic.summary'&&event.data&&event.data.category==='resume')log('PLAYER RESUME DIAGNOSTIC · '+JSON.stringify(event.data));
+      if(event.type==='playback.progress')log('PROGRESS · '+Math.floor(event.data.position)+' / '+Math.floor(event.data.duration));
+      else log(event.type+' · '+JSON.stringify({media:event.media||null,data:event.data||{}}));
+    },
+    resolveEpisode:function(request){
+      var route=request.route,targetEpisode=route.episode+request.direction;
+      if(targetEpisode<1||route.episodeCount&&targetEpisode>route.episodeCount)return Promise.resolve(null);
+      return Promise.resolve({season:route.season,episode:targetEpisode,episodeCount:route.episodeCount,episodeName:'Episode '+targetEpisode});
+    },
+    onNavigate:function(data,route,context){
+      persistWatchRoute(route);
+      if(routeLabel)routeLabel.textContent=(route.title||'Anime')+' · Season '+route.season+' · Episode '+route.episode;
+      log('HOST CATALOGUE NAVIGATION APPLIED · '+JSON.stringify({direction:data.direction,season:route.season,episode:route.episode,episodeId:context.media.episodeId}));
+      status.textContent='Tsukiro supplied episode '+route.episode+'; Yozora Runtime context updated without reloading the host page.';
+      log('HOST CONTEXT UPDATED · '+JSON.stringify({media:context.media,episodeCount:route.episodeCount}));
+    },
+    onError:function(error){fail(error);}
+  });
+})
+.then(function(instance){
+  if(!instance)return;
+  host=instance;
+  window.tsukiroYozoraHost=host;
+  var runtimeInfo=host.getRuntimeInfo();
+  renderRuntimeVersion(runtimeInfo);
+  log('HOST CONTEXT · '+JSON.stringify({media:host.context.media,episodeCount:host.route.episodeCount}));
+  log('HOST MOUNTED · '+JSON.stringify(runtimeInfo));
+  return autoStartTitlePage(host);
+})
+.catch(fail);
+window.addEventListener('pagehide',function(){if(host)host.destroy();});
+})();
+</script>
+</body>
+</html>
