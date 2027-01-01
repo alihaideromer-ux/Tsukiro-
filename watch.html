@@ -648,7 +648,7 @@ function pick(i,keep){
  var next=new URL(location.href);
  next.searchParams.set("title",WATCH_TITLE);
  next.searchParams.set("episode",String(i+1));
- next.searchParams.set("season",String(WATCH_SEASON));
+ next.searchParams.set("season",String((SN[sel]&&SN[sel][3])||WATCH_SEASON));
  next.searchParams.set("name",et(sel,i));
  location.href=next.toString();
 }
@@ -662,7 +662,7 @@ var SN=[["Season 1","12 episodes"],["Season 2","Coming soon",1],["OVA","2 episod
 function sheet(o){$("sn").classList.toggle("open",o);$("bd").classList.toggle("show",o);$("sh").classList.toggle("show",o)}
 function rss(){$("sl").innerHTML=SN.map(function(s,i){return'<button class="so'+(i==sc?" cur":"")+'"'+(s[2]?" disabled":"")+' data-i="'+i+'"><span>'+s[0]+'</span><span><small>'+s[1]+'</small><i>✓</i></span></button>'}).join("")}
 $("sn").onclick=function(){if($("sh").classList.contains("show")){sheet(0);return}rss();sheet(1)};$("bd").onclick=function(){sheet(0)};
-$("sl").onclick=function(e){var b=e.target.closest(".so");if(!b)return;sc=+b.dataset.i;sheet(0);if(SN[sc][3])season(sc);else $("sn").textContent=SN[sc][0]};
+$("sl").onclick=function(e){var b=e.target.closest(".so");if(!b)return;sc=+b.dataset.i;sheet(0);if(SN[sc][3]){var next=new URL(location.href);next.searchParams.set("season",String(SN[sc][3]));next.searchParams.set("episode","1");next.searchParams.set("name","Episode 1");location.href=next.toString()}else $("sn").textContent=SN[sc][0]};
 $("ser").onclick=function(){going=false;nav("series")};
 /* tabs + theme */
 var T=[["Home",'<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5a1 1 0 0 0 1 1H10v-6h4v6h3.5a1 1 0 0 0 1-1V10"/>'],["Browse",'<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2"/>'],["Schedule",'<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.2"/>'],["Library",'<path d="M6.5 3.5h11a1 1 0 0 1 1 1V20.5L12 16.5l-6.5 4V4.5a1 1 0 0 1 1-1z"/>']];
@@ -784,7 +784,7 @@ function season(k){var q=SN[k];tmdb("/tv/"+tmId+"/season/"+q[3]).then(function(j
  TM[k]={n:q[0],e:e};sel=k;sc=k;ei=Math.min(Math.max(0,WATCH_EPISODE-1),e.length-1);pct=(prog[k+"-"+ei]||0)*100;rWatch()}).catch(function(){toast("Could not load episodes from TMDB")})}
 (WATCH_TMDB_ID?tmdb("/tv/"+encodeURIComponent(WATCH_TMDB_ID)):tmdb("/search/tv?query="+encodeURIComponent(TMDB_SHOW)).then(function(j){var f=j.results[0];if(!f)throw 0;return tmdb("/tv/"+f.id)})).then(function(d){tmId=d.id||Number(WATCH_TMDB_ID)||0;
  var l=d.seasons.filter(function(x){return x.season_number>0}).slice(0,S.length);
- SN=l.map(function(x,k){S[k][0]=clean(d.name);return[clean(x.name),x.episode_count+" episodes",0,x.season_number]});season(0)}).catch(function(){toast("Could not reach TMDB. Showing demo episodes")});
+ SN=l.map(function(x,k){S[k][0]=clean(d.name);return[clean(x.name),x.episode_count+" episodes",0,x.season_number]});var initialSeasonIndex=SN.findIndex(function(x){return Number(x[3])===WATCH_SEASON});season(initialSeasonIndex>=0?initialSeasonIndex:0)}).catch(function(){toast("Could not reach TMDB. Showing demo episodes")});
 (function(){if(matchMedia("(prefers-reduced-motion: reduce)").matches||!window.IntersectionObserver)return;
 document.querySelectorAll(".row").forEach(function(r){var flick=false,pts=[],seen=new WeakSet();
 function add(e){var t=performance.now();pts.push([t,e.changedTouches[0].clientX]);while(t-pts[0][0]>100)pts.shift()}
