@@ -317,3 +317,14 @@ The staging-only fixture now automatically:
 - Logs each automatic-start phase and reports a visible error/stop state if an exact match or resolution is unavailable.
 
 Automatic start is limited to source=title-page; direct fixture visits retain the manual diagnostic flow. The change is confined to the fixture and its regression assertions. It does not alter watch.html, yozora-config.js, production routing, stable promotion, HLS Proxy, Lab, or Android. PR #18 remains draft/open/unmerged. CI, deployment and browser playback on the new preview must be verified separately; this implementation is not yet browser-accepted.
+
+
+## Automatic-start resume restoration — 2027-01-01
+
+The user confirmed that title-page handoff now automatically starts playback and that refresh also automatically starts the same title/episode. The remaining observed defect was that refresh playback restarted at zero rather than using the saved position.
+
+The adapter now exposes a pre-resolution resume preparation step. After discovery returns an exact title match, the fixture asks the host adapter to recompute the progress key using the selected Yozora title, read the matching Continue Watching record, rebuild the Runtime context with the saved resume position, and update Runtime context with implicit auto-search temporarily suppressed. Only after this preparation does the fixture select the exact discovery result and resolve playback. This addresses the ordering issue where the initial host route title can differ from the selected Yozora discovery title, so the saved record key is not known until discovery completes.
+
+Regression coverage verifies a title alias mismatch, saved-position lookup after discovery, Runtime context update before resolution, suppression/restoration of auto-search, and that progress cannot overwrite the saved position before resume-applied. The latest change is committed in branch history; CI and a fresh preview deployment/browser verification are pending. Do not mark refresh resume accepted until the user confirms the saved position is restored in Vivo Browser.
+
+Scope remains the staging fixture/host-adapter branch. No watch.html, yozora-config.js, production routing, stable promotion, HLS Proxy, Lab or Android changes. PR #18 remains draft/open/unmerged.
