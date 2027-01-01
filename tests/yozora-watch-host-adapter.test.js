@@ -15,7 +15,7 @@ function makeStorage(initial){
 }
 function makeHarness(){
   var mountOptions=null,destroyed=0,dispatched=[];
-  var runtime={context:null,options:{autoSearch:true},updateAutoSearchStates:[],searchCalls:[],selectedIndex:null,resolved:0,destroy:function(){destroyed++;},getRuntimeInfo:function(){return {runtimeVersion:'0.1.1'};},
+  var runtime={context:null,options:{autoSearch:true},updateAutoSearchStates:[],searchCalls:[],selectedIndex:null,resolved:0,destroy:function(){destroyed++;},getRuntimeInfo:function(){return {runtimeVersion:'0.1.4'};},
     updateContext:function(next){this.updateAutoSearchStates.push(this.options.autoSearch);this.context=next;return this;},
     search:function(query){this.searchCalls.push(query);this.lastSearch=query;return Promise.resolve({count:1});},
     getDiscoveryResults:function(){return [{index:0,title:this.lastSearch||'Frieren'}];},
@@ -58,6 +58,9 @@ assert.ok(fixture.indexOf("fixtureEntryParams.get('source')!=='title-page'")>=0,
 assert.ok(fixture.indexOf('runtime.search(title)')>=0,'title-page handoff must automatically search the handed-off title');
 assert.ok(fixture.indexOf('runtime.selectResult(match)')>=0,'title-page handoff must automatically select an exact title match');
 assert.ok(fixture.indexOf('runtime.resolve()')>=0,'title-page handoff must automatically resolve the selected episode');
+assert.ok(fixture.indexOf("manifestUrl:DISTRIBUTION+'/channels/staging.json'")>=0,'fixture must follow the active staging channel pointer instead of pinning a Runtime release URL');
+assert.ok(fixture.indexOf("fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json'")>=0,'fixture must fetch the active staging loader integrity metadata before mounting');
+assert.ok(fixture.indexOf('playback.resume-applied')>=0,'fixture event log must expose player-owned resume application for browser acceptance');
 assert.ok(fixture.indexOf('instance.prepareResumeForTitle(results[match].title||title)')>=0,'automatic title-page playback must prepare the selected title resume position before selecting and resolving it');
 (async function(){
   var h=makeHarness(),route=h.adapter.parseRoute('?title=Frieren&season=1&episode=2&tmdbId=100&anilistId=154587&malId=52991');
@@ -196,7 +199,7 @@ assert.ok(fixture.indexOf('instance.prepareResumeForTitle(results[match].title||
   assert.strictEqual(h.getMountOptions().context.playback.resumeAt,47,'re-entering the same canonical title/episode route must restore saved playback position');
   reentered.destroy();
 
-  assert.strictEqual(host.getRuntimeInfo().runtimeVersion,'0.1.1');
+  assert.strictEqual(host.getRuntimeInfo().runtimeVersion,'0.1.4');
   host.destroy();
   host.destroy();
   assert.strictEqual(h.destroyed(),8,'each mounted Runtime instance must be destroyed exactly once');
