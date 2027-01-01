@@ -285,3 +285,17 @@ This is a fixture-only reload probe. It does not claim user/browser acceptance u
 The fixture route persistence and remount-resume test changes passed Unified system tests in run [53132646104](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53132646104). All five jobs passed: host adapter on Node 13.14.0 and Node 22, playback engine on both Node versions, and proxy-worker. The host-adapter regression test completed successfully on Node 13.14.0 and Node 22.
 
 Cloudflare Pages successfully deployed the updated branch preview from commit `bf2447fdc682044898e54987bb23dc3966066092` at https://feat-yozora-watch-runtime-ho.tsukiro-pr-preview.pages.dev/examples/watch-runtime-host-adapter-fixture.html. Deployment success confirms publication only; the user must still verify default-route initialization, episode URL update, refresh/re-entry and restored playback position in Vivo Browser. PR #18 remains draft/open/unmerged. No production or Android changes were made.
+
+
+## Title-page initiated fixture handoff — 2027-01-01
+
+The user identified that a standalone fixture is not equivalent to the normal watch flow: Tsukiro's real Watch Page is entered through a Watch action on a selected title page. The previous default-title/reload enhancement did not reproduce that lifecycle, so it is no longer treated as the primary integration test.
+
+A staging-only fixture mode now exercises the actual Tsukiro title-page action without replacing the real Watch Page:
+- Open the title page with `?watchRuntimeFixture=1`.
+- The existing title-page Watch action and episode-list links use the same `watchUrl()` route builder as normal navigation, passing the selected title, episode, episode name, episode count and available AniList/TMDB identity to the host-adapter fixture.
+- In this explicit mode only, the destination is `examples/watch-runtime-host-adapter-fixture.html`; outside fixture mode, the normal destination remains `watch.html`.
+- The fixture records that it was entered through the title-page action and initializes the adapter from the incoming route rather than its fallback title.
+- Automated tests assert both fixture-mode routing and preservation of the ordinary Watch Page destination.
+
+This is a staging branch test harness. It does not change `watch.html`, `yozora-config.js`, production routing, stable promotion, HLS Proxy, Lab or Android. Browser acceptance must now begin at the title page and use its Watch action; direct fixture opening is not a substitute for this test. PR #18 remains draft/open/unmerged.
