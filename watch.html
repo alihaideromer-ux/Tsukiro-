@@ -1055,7 +1055,7 @@ function resolve(){
   if(!stream||!selected){status('Search and select a valid anime title first.','bad');return Promise.resolve();}
   $('sub').disabled=false;$('dub').disabled=false;
   var identityWork=Promise.resolve(ANI_SEASONS_READY).then(function(){
-    if(!Array.isArray(ANI_SEASONS)||!ANI_SEASONS.length)return;
+    if(!Array.isArray(ANI_SEASONS)||!ANI_SEASONS.length)throw new Error('AniList season identities are unavailable. Playback stopped to prevent using a stale season identity.');
     return resolveAniListSeasonIdentity(seasonIdentityBase,season).then(function(mapped){
       var identityKey=String(mapped.id)+'|'+String(mapped.malId||'')+'|'+season;
       if(seasonIdentityApplied!==identityKey){
