@@ -22,7 +22,7 @@
 </head>
 <body>
 <p class="note">WR-4 candidate host fixture. This exercises the isolated Tsukiro adapter against the Yozora staging Runtime. It does not replace watch.html. Bootstrap integrity metadata is fetched from the same distribution origin for this diagnostic fixture only; a real host deployment must pin the SHA-384 value in reviewed configuration.</p>
-<p class="note">Yozora Runtime 0.1.1 / Loader 1.1.0 is published to the staging distribution Worker. Streaming through this Tsukiro host-adapter fixture has been user-confirmed. Check the Runtime version panel and continue with the remaining host-integration regression checks. Progress events write to this preview origin's existing Continue Watching storage key.</p>
+<p class="note">This fixture loads the active staging release through the distribution pointer at runtime. The version panel below reports the actual Runtime and Loader metadata; verify that it reports Runtime 0.1.3 on the staging channel. Streaming through this Tsukiro host-adapter fixture was previously user-confirmed. Continue with episode navigation, playback and resume regression checks. Progress events write to this preview origin's existing Continue Watching storage key.</p>
 <section id="runtime-version-panel" data-state="pending" aria-labelledby="runtime-version-heading"><h2 id="runtime-version-heading">Yozora Runtime version</h2><dl><dt>Status</dt><dd id="runtime-version-status">Waiting for Runtime metadata…</dd></dl></section>
 <p id="fixture-status" role="status" aria-live="polite">Preparing the Yozora host adapter…</p>
 <main id="yozora-watch-root"></main>
@@ -89,7 +89,7 @@ fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json',{cache:'no-store',credenti
     },
     search:fixtureRouteSearch(),
     onEvent:function(event){
-      if(event.type==='runtime.ready')status.textContent='Yozora Runtime mounted through Tsukiro host adapter. Streaming is user-confirmed; inspect version metadata and continue host regression checks.';
+      if(event.type==='runtime.ready')status.textContent='Yozora Runtime mounted through Tsukiro host adapter. Inspect version metadata and continue host regression checks.';
       if(event.type==='runtime.error')status.textContent='Runtime reported an error · '+event.data.message;
       if(event.type==='playback.progress')log('PROGRESS · '+Math.floor(event.data.position)+' / '+Math.floor(event.data.duration));
       else log(event.type+' · '+JSON.stringify({media:event.media||null,data:event.data||{}}));
