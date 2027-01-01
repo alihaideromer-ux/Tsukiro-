@@ -41,6 +41,10 @@ function config(){
     loaderIntegrity:'sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==',
     loaderVersion:'1.1.0'};
 }
+var titlePage=fs.readFileSync(__dirname+'/../index.html','utf8');
+assert.ok(titlePage.indexOf('get("watchRuntimeFixture")==="1"')>=0,'title page must expose an explicit staging fixture mode');
+assert.ok(titlePage.indexOf('return "examples/watch-runtime-host-adapter-fixture.html?"+q.toString()')>=0,'title-page Watch and episode actions must pass their selected title/episode route into the fixture');
+assert.ok(titlePage.indexOf('return "watch.html?"+q.toString()')>=0,'normal title-page navigation must continue to target the real Watch Page outside fixture mode');
 var fixture=fs.readFileSync(__dirname+'/../examples/watch-runtime-host-adapter-fixture.html','utf8');
 var scriptPattern=/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi,scriptMatch;
 while((scriptMatch=scriptPattern.exec(fixture))!==null){
