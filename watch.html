@@ -567,7 +567,7 @@ function updateTracks(data){var a=$('audio'),s=$('subtitles');a.innerHTML='<opti
  log('Subtitle tracks available · '+(data.subtitles||[]).map(function(x){return x.name||x.lang||x.key;}).join(', '));
 }
 if(typeof window.YozoraPlayback!=='function'){status('Shared playback SDK failed to load. Refresh this page and check the script requests.','bad');log('Startup error · window.YozoraPlayback is unavailable.');return;}
-player=new window.YozoraPlayback({container:$('playerMount'),proxyBase:PROXY_BASE,artplayerOptions:{
+player=new window.YozoraPlayback({container:$('art'),proxyBase:PROXY_BASE,artplayerOptions:{
   theme:'#d9d9d4',autoplay:true,muted:true,playsInline:true,setting:true,playbackRate:true,aspectRatio:true,
   pip:false,gesture:false,fullscreen:true,fullscreenWeb:true,miniProgressBar:true,mutex:true,lock:true,
   fastForward:true,autoOrientation:true,hotkey:true,moreVideoAttr:{playsInline:true,preload:'metadata'},
