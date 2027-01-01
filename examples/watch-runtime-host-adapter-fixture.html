@@ -83,7 +83,7 @@ fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json',{cache:'no-store',credenti
       loaderIntegrity:metadata.integrity,
       loaderVersion:metadata.loaderVersion
     },
-    search:location.search||'?title=Frieren%3A%20Beyond%20Journey%27s%20End&season=1&episode=1&anilistId=154587&malId=52991',
+    search:location.search||'?title=Frieren%3A%20Beyond%20Journey%27s%20End&season=1&episode=1&episodeCount=28&anilistId=154587&malId=52991',
     onEvent:function(event){
       if(event.type==='runtime.ready')status.textContent='Yozora Runtime mounted through Tsukiro host adapter. Streaming is user-confirmed; inspect version metadata and continue host regression checks.';
       if(event.type==='runtime.error')status.textContent='Runtime reported an error · '+event.data.message;
@@ -91,8 +91,15 @@ fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json',{cache:'no-store',credenti
       else log(event.type+' · '+JSON.stringify(event.data||{}));
     },
     onNavigate:function(data,route){
-      log('HOST NAVIGATION REQUEST · '+JSON.stringify({direction:data.direction,season:route.season,episode:route.episode}));
-      status.textContent='Runtime requested episode navigation. The host adapter surfaced the request; catalogue routing remains host-owned.';
+      var nextEpisode=Number(data.targetEpisode);
+      if(!Number.isInteger(nextEpisode)||nextEpisode<1){status.textContent='Episode navigation was rejected because the target episode is invalid.';return;}
+      var params=new URLSearchParams(location.search||'');
+      params.set('season',String(route.season));
+      params.set('episode',String(nextEpisode));
+      params.set('name','Episode '+nextEpisode);
+      log('HOST ROUTE CHANGE · '+JSON.stringify({direction:data.direction,season:route.season,from:route.episode,to:nextEpisode}));
+      status.textContent='Opening season '+route.season+', episode '+nextEpisode+'…';
+      location.assign(location.pathname+'?'+params.toString());
     },
     onError:function(error){fail(error);}
   });
