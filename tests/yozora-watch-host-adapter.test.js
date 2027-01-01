@@ -45,6 +45,21 @@ var titlePage=fs.readFileSync(__dirname+'/../index.html','utf8');
 assert.ok(titlePage.indexOf('get("watchRuntimeFixture")==="1"')>=0,'title page must expose an explicit staging fixture mode');
 assert.ok(titlePage.indexOf('return "examples/watch-runtime-host-adapter-fixture.html?"+q.toString()')>=0,'title-page Watch and episode actions must pass their selected title/episode route into the fixture');
 assert.ok(titlePage.indexOf('return "watch.html?"+q.toString()')>=0,'normal title-page navigation must continue to target the real Watch Page outside fixture mode');
+var watchPage=fs.readFileSync(__dirname+'/../watch.html','utf8');
+assert.ok(watchPage.indexOf("params.get('watchRuntimeHostAdapter')==='1'")>=0,'watch.html must route the preview integration flag to the hosted Runtime page');
+var hostedWatch=fs.readFileSync(__dirname+'/../watch-runtime.html','utf8');
+var hostedScriptPattern=/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi,hostedScriptMatch;
+while((hostedScriptMatch=hostedScriptPattern.exec(hostedWatch))!==null){
+  if(hostedScriptMatch[1].trim())new vm.Script(hostedScriptMatch[1],{filename:'watch-runtime.html'});
+}
+assert.ok(hostedWatch.indexOf("channel:'staging'")>=0,'preview Watch Page must mount the staging Runtime channel');
+assert.ok(hostedWatch.indexOf("watchRuntimeHostAdapter")>=0,'episode navigation must retain the hosted Watch Page route');
+assert.ok(hostedWatch.indexOf("instance.prepareResumeForTitle(selectedTitle)")>=0,'real Watch Page must prepare title-specific Continue Watching before provider resolution');
+assert.ok(hostedWatch.indexOf("runtime.stream.select(directItem)")>=0,'real Watch Page must use the handed-off AniList identity fast path');
+assert.ok(hostedWatch.indexOf("playback.resume-applied")>=0,'real Watch Page must expose player-owned resume restoration events');
+assert.ok(hostedWatch.indexOf("resolveEpisode:function(request)")>=0,'real Watch Page must keep episode navigation under Tsukiro host control');
+assert.ok(hostedWatch.indexOf("tsukiro-pr-preview")>=0,'staging Runtime must not be loaded from the production hostname before stable promotion');
+assert.ok(titlePage.indexOf('q.set("source","title-page")')>=0,'normal Watch Page handoffs must identify their catalogue origin for automatic start');
 var fixture=fs.readFileSync(__dirname+'/../examples/watch-runtime-host-adapter-fixture.html','utf8');
 var scriptPattern=/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi,scriptMatch;
 while((scriptMatch=scriptPattern.exec(fixture))!==null){
