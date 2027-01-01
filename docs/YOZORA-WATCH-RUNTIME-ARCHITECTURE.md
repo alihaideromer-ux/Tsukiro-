@@ -1,6 +1,6 @@
 # Yozora Watch Runtime — Tsukiro Integration Architecture
 
-**Status:** WR-0 architecture baseline; Yozora WR-1/WR-2 implemented; WR-3 Runtime 0.1.0 published to staging; user-confirmed staging-loader connection/version-panel acceptance; WR-4 host adapter planning started  
+**Status:** WR-0 architecture baseline; Yozora WR-1/WR-2 implemented; WR-3 Runtime 0.1.0 published to staging and user-accepted; WR-4 isolated Tsukiro adapter and candidate fixture implemented; Runtime 0.1.1 channel-config release pending  
 **Date:** 2027-01-01  
 **Branch:** `yozora-watch-runtime-architecture-v1`  
 **Tsukiro base:** `main` at `579506ed095596d55a5a24f307429d8c949ce059`
