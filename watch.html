@@ -67,11 +67,13 @@ onError:function(error){status("Yozora Runtime unavailable · "+error.message);}
 if(!instance)return;host=instance;
 if(params.get("source")!=="title-page"){status("Yozora Runtime ready · open this page from a Tsukiro title or episode.");return;}
 var runtime=host.runtime,title=host.route.title;status("Finding the exact title · "+title);
-return runtime.search(title).then(function(result){
-var results=result&&Array.isArray(result.results)?result.results:(runtime.getDiscoveryResults()||[]),match=-1,wanted=normalize(title);
-for(var n=0;n<results.length;n++){if(normalize(results[n].title)===wanted){match=Number(results[n].index);break;}}
-if(match<0){status("No exact title match found. Use Runtime search to select the correct title.");return null;}
-var resume=host.prepareResumeForTitle(results[match].title||title);runtime.selectResult(match);
+return runtime.search(title,{autoSelect:true}).then(function(result){
+var results=result&&Array.isArray(result.results)?result.results:(runtime.getDiscoveryResults()||[]),match=-1,wanted=normalize(title),candidate=result&&result.selected;
+if(candidate){for(var n=0;n<results.length;n++){if(normalize(results[n].title)===normalize(candidate.title)&&(!candidate.provider||results[n].provider===candidate.provider)){match=Number(results[n].index);break;}}}
+if(match<0){for(var exact=0;exact<results.length;exact++){if(normalize(results[exact].title)===wanted){match=Number(results[exact].index);break;}}}
+if(match<0){status("No confident title match found. Use Runtime search to select the correct title.");return null;}
+var selectedItem=results.find(function(item){return Number(item.index)===match;});
+var resume=host.prepareResumeForTitle(selectedItem&&selectedItem.title||title);runtime.selectResult(match);
 status(resume>0?"Saved session found · starting from "+Math.floor(resume)+"s…":"Title selected · resolving episode…");
 return runtime.resolve();
 }).then(function(result){if(result)status("Episode resolved · playback starting.");});
