@@ -1,0 +1,81 @@
+'use strict';
+var assert=require('assert');
+var fs=require('fs');
+var vm=require('vm');
+var source=fs.readFileSync(__dirname+'/../packages/yozora-watch-runtime/tsukiro-host-adapter.js','utf8');
+function makeTarget(){
+  return {children:[],appendChild:function(node){this.children.push(node);node.parentNode=this;},removeChild:function(node){this.children=this.children.filter(function(item){return item!==node;});node.parentNode=null;},
+    get firstChild(){return this.children[0]||null;}};
+}
+function makeStorage(initial){
+  var values={};
+  if(initial)values.tsukiro_continue_watching_v1=JSON.stringify(initial);
+  return {getItem:function(key){return Object.prototype.hasOwnProperty.call(values,key)?values[key]:null;},
+    setItem:function(key,value){values[key]=value;},read:function(){return JSON.parse(values.tsukiro_continue_watching_v1||'[]');}};
+}
+function makeHarness(){
+  var mountOptions=null,destroyed=0,dispatched=[];
+  var runtime={destroy:function(){destroyed++;},getRuntimeInfo:function(){return {runtimeVersion:'0.1.1'};}};
+  var win={
+    URL:URL,URLSearchParams:URLSearchParams,Date:Date,Promise:Promise,Error:Error,Number:Number,String:String,Object:Object,Array:Array,isFinite:isFinite,
+    location:{search:'?title=Frieren&season=1&episode=2&tmdbId=100&anilistId=154587&malId=52991&poster=https%3A%2F%2Fimg.example%2Fposter.jpg'},
+    document:{createElement:function(){return {setAttribute:function(){}};},head:{appendChild:function(){}}},
+    YozoraWatchRuntimeLoader:{version:'1.1.0',mount:function(options){mountOptions=options;return Promise.resolve(runtime);}},
+    CustomEvent:function(name,options){this.type=name;this.detail=options.detail;},
+    dispatchEvent:function(event){dispatched.push(event);return true;}
+  };
+  var context={window:win,URL:URL,URLSearchParams:URLSearchParams,Date:Date,Promise:Promise,Error:Error,Number:Number,String:String,Object:Object,Array:Array,isFinite:isFinite};
+  vm.runInNewContext(source,context);
+  return {adapter:win.TsukiroYozoraHostAdapter,window:win,getMountOptions:function(){return mountOptions;},
+    destroyed:function(){return destroyed;},dispatched:dispatched,runtime:runtime};
+}
+function config(){
+  return {channel:'staging',manifestUrl:'https://yozora-watch-runtime-staging.alihaideromer.workers.dev/channels/staging.json',
+    loaderUrl:'https://yozora-watch-runtime-staging.alihaideromer.workers.dev/bootstrap/yozora-watch-loader.js',
+    loaderIntegrity:'sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==',
+    loaderVersion:'1.1.0'};
+}
+(async function(){
+  var h=makeHarness(),route=h.adapter.parseRoute('?title=Frieren&season=1&episode=2&tmdbId=100&anilistId=154587&malId=52991');
+  assert.strictEqual(route.title,'Frieren');
+  assert.strictEqual(route.season,1);
+  assert.strictEqual(route.episode,2);
+  assert.strictEqual(h.adapter.progressKey(route),'100_1_2');
+  var context=h.adapter.buildContext(route,null);
+  assert.strictEqual(context.contractVersion,1);
+  assert.strictEqual(context.media.seriesId,'tmdb-100');
+  assert.strictEqual(context.media.episodeId,'tmdb-100_s1_e2');
+  assert.strictEqual(context.media.identities.anilistId,'154587');
+
+  var storage=makeStorage([{key:'100_1_2',tmdbId:'100',title:'Frieren',season:1,episode:2,position:31,duration:100,updatedAt:1}]);
+  var target=makeTarget();
+  var host=await h.adapter.mount({target:target,runtimeConfig:config(),storage:storage});
+  var mounted=h.getMountOptions();
+  assert.ok(mounted);
+  assert.strictEqual(mounted.channel,'staging');
+  assert.strictEqual(mounted.context.playback.resumeAt,31);
+  assert.strictEqual(mounted.context.media.episodeId,'tmdb-100_s1_e2');
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(mounted,'workerBase'),false,'host must not provide Yozora Worker configuration');
+
+  mounted.onEvent({eventVersion:1,type:'playback.progress',media:{},data:{position:40,duration:100}});
+  assert.strictEqual(storage.read()[0].position,31,'progress must wait until resume restoration is confirmed');
+  mounted.onEvent({eventVersion:1,type:'playback.resume-applied',media:{},data:{position:31,target:31}});
+  mounted.onEvent({eventVersion:1,type:'playback.progress',media:{},data:{position:40,duration:100}});
+  assert.strictEqual(storage.read()[0].position,40);
+
+  mounted.onEvent({eventVersion:1,type:'discovery.selected',media:{},data:{title:'Frieren: Beyond Journey’s End'}});
+  assert.strictEqual(host.route.title,'Frieren: Beyond Journey’s End');
+  assert.strictEqual(host.getProgressKey(),'100_1_2');
+  mounted.onEvent({eventVersion:1,type:'playback.ended',media:{},data:{position:95,duration:100}});
+  assert.strictEqual(storage.read().length,0,'completed episodes must be removed from Continue Watching');
+
+  mounted.onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:1}});
+  assert.strictEqual(h.dispatched.length,1);
+  assert.strictEqual(h.dispatched[0].type,'tsukiro:episode-navigation-requested');
+  assert.strictEqual(h.dispatched[0].detail.direction,1);
+  assert.strictEqual(host.getRuntimeInfo().runtimeVersion,'0.1.1');
+  host.destroy();
+  host.destroy();
+  assert.strictEqual(h.destroyed(),1);
+  process.stdout.write('Tsukiro Yozora host adapter tests passed.\n');
+})().catch(function(error){process.stderr.write(error.stack+'\n');process.exitCode=1;});
