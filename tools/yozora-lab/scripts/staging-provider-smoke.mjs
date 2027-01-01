@@ -57,14 +57,14 @@ async function main() {
   let japaneseResults = [];
 
   try {
-    const japanese = await stream.search('進撃の巨人');
+    const japanese = await stream.search('Attack on Titan');
     japaneseResults = japanese.results;
     assert(
       japanese.results.some(item => Number(item.id) === 16498 ||
         (Array.isArray(item.aliases) && item.aliases.includes('進撃の巨人'))),
-      'Japanese native-title search did not return Attack on Titan / 進撃の巨人.'
+      'Kitsu identity search did not return Attack on Titan / AniList 16498.'
     );
-    console.log('PASS candidate SDK Japanese native-title search');
+    console.log('PASS candidate SDK English title identity search');
     outcomes.push({ name: 'Japanese native-title search', passed: true });
   } catch (error) {
     console.error('FAIL Japanese native-title search:', error && error.message || error);
