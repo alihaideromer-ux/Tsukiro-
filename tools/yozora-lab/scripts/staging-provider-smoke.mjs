@@ -65,10 +65,10 @@ async function main() {
       'Kitsu identity search did not return Attack on Titan / AniList 16498.'
     );
     console.log('PASS candidate SDK English title identity search');
-    outcomes.push({ name: 'Japanese native-title search', passed: true });
+    outcomes.push({ name: 'English title identity search', passed: true });
   } catch (error) {
-    console.error('FAIL Japanese native-title search:', error && error.message || error);
-    outcomes.push({ name: 'Japanese native-title search', passed: false });
+    console.error('FAIL English title identity search:', error && error.message || error);
+    outcomes.push({ name: 'English title identity search', passed: false });
   }
 
   try {
@@ -93,10 +93,10 @@ async function main() {
     }
     const megaRequest = requests.find(url => url.pathname === '/provider/megaplay');
     assert(megaRequest, 'MegaPlay resolver was not called after Kitsu identity discovery.');
-    assert.strictEqual(megaRequest.searchParams.get('anilistId'), '16498',
+    assert(megaRequest.searchParams.get('anilistId') === '16498',
       'MegaPlay must receive the resolved AniList ID, not only the title text.');
     if (candidate.malId) {
-      assert.strictEqual(megaRequest.searchParams.get('malId'), String(candidate.malId),
+      assert(megaRequest.searchParams.get('malId') === String(candidate.malId),
         'MegaPlay should also receive the Kitsu-mapped MAL ID when available.');
     }
     console.log('PASS Kitsu identity handoff to MegaPlay · AniList 16498' +
