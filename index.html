@@ -448,7 +448,7 @@ function thumb(th,u){
   im.onload=()=>{im.classList.add("on");setTimeout(done,600)};im.onerror=()=>{im.remove();done()};
   th.append(im);im.src=u;
 }
-function watchUrl(it,n,name,episodeCount){const q=new URLSearchParams({title:it.title||"Anime",episode:String(n||1),name:String(name||("Episode "+(n||1)))});if(Number(episodeCount)>0)q.set("episodeCount",String(Math.floor(Number(episodeCount))));if(it.id&&it.id[0]==="a")q.set("anilistId",it.id.slice(1));if(it.tm&&it.tm.id)q.set("tmdbId",String(it.tm.id));if(it.tm&&it.tm.type)q.set("tmdbType",it.tm.type);q.set("source","title-page");const fixtureMode=new URLSearchParams(location.search).get("watchRuntimeFixture")==="1";if(fixtureMode)return "examples/watch-runtime-host-adapter-fixture.html?"+q.toString();if(/\.tsukiro-pr-preview\.pages\.dev$/i.test(location.hostname))q.set("watchRuntimeHostAdapter","1");return "watch.html?"+q.toString()}
+function watchUrl(it,n,name,episodeCount){const q=new URLSearchParams({title:it.title||"Anime",episode:String(n||1),name:String(name||("Episode "+(n||1)))});episodeCount=Number(episodeCount||it.episodeCount)||0;if(episodeCount>0)q.set("episodeCount",String(Math.floor(episodeCount)));if(it.id&&it.id[0]==="a")q.set("anilistId",it.id.slice(1));if(it.tm&&it.tm.id)q.set("tmdbId",String(it.tm.id));if(it.tm&&it.tm.type)q.set("tmdbType",it.tm.type);q.set("source","title-page");const fixtureMode=new URLSearchParams(location.search).get("watchRuntimeFixture")==="1";if(fixtureMode)return "examples/watch-runtime-host-adapter-fixture.html?"+q.toString();if(/\.tsukiro-pr-preview\.pages\.dev$/i.test(location.hostname))q.set("watchRuntimeHostAdapter","1");return "watch.html?"+q.toString()}
 async function episodes(it){
   const box=$("#p1");box.innerHTML='<p class="note">Loading episodes…</p>';
   let list=[];
@@ -497,7 +497,7 @@ function fill(it){
   tab("p0");details(it);
 }
 const FIELDS="id title{english romaji native} synonyms format status seasonYear episodes duration genres description coverImage{extraLarge} bannerImage";
-const fromAni=m=>({id:"a"+m.id,title:m.title.english||m.title.romaji||m.title.native,alt:m.title.romaji||m.title.native,native:m.title.native||"",aliases:[m.title.english,m.title.romaji,m.title.native,...(m.synonyms||[])].filter(Boolean),sub:[cap(m.format).toUpperCase(),m.seasonYear].filter(Boolean).join(" • "),art:img(m.coverImage.extraLarge),hero:img(m.bannerImage||m.coverImage.extraLarge),meta:[(m.format||"").replace("_"," "),cap(m.status),m.seasonYear,m.episodes&&m.episodes+" eps",m.duration&&m.duration+"m"],genres:m.genres.slice(0,3),desc:plain(m.description)});
+const fromAni=m=>({id:"a"+m.id,episodeCount:m.episodes||null,title:m.title.english||m.title.romaji||m.title.native,alt:m.title.romaji||m.title.native,native:m.title.native||"",aliases:[m.title.english,m.title.romaji,m.title.native,...(m.synonyms||[])].filter(Boolean),sub:[cap(m.format).toUpperCase(),m.seasonYear].filter(Boolean).join(" • "),art:img(m.coverImage.extraLarge),hero:img(m.bannerImage||m.coverImage.extraLarge),meta:[(m.format||"").replace("_"," "),cap(m.status),m.seasonYear,m.episodes&&m.episodes+" eps",m.duration&&m.duration+"m"],genres:m.genres.slice(0,3),desc:plain(m.description)});
 async function anilist(list){
   const args=x=>["type:ANIME","isAdult:false","sort:"+x.sort,x.status&&"status:"+x.status,x.format&&"format:"+x.format,x.genre&&"genre:"+JSON.stringify(x.genre),x.year&&"seasonYear:"+x.year,x.pop&&"popularity_greater:"+x.pop].filter(Boolean).join(",");
   const j=await getJSON("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({query:`{${list.map((x,k)=>`s${k}:Page(perPage:12){media(${args(x)}){${FIELDS}}}`).join("")}}`})});
@@ -508,13 +508,13 @@ async function kitsu(x){
   const q=["sort="+KS[x.sort],x.status&&"filter[status]="+KST[x.status],x.format&&"filter[subtype]="+KSF[x.format],x.genre&&"filter[categories]="+encodeURIComponent(x.genre==="Sci-Fi"?"science-fiction":x.genre.toLowerCase().replace(/ /g,"-")),x.year&&"filter[year]="+x.year].filter(Boolean).join("&");
     const j=await getJSON("https://kitsu.app/api/edge/anime?page[limit]=12&"+q);
     return j.data.map(({id,attributes:m})=>{const y=(m.startDate||"").slice(0,4),p=m.posterImage?.large||m.posterImage?.original;
-      return{id:"k"+id,title:m.canonicalTitle,alt:m.titles?.en_jp||"",sub:[m.subtype,y].filter(Boolean).join(" • "),art:img(p),hero:img(m.coverImage?.original||p),meta:[m.subtype,cap(m.status),y,m.episodeCount&&m.episodeCount+" eps",m.episodeLength&&m.episodeLength+"m"],genres:[],desc:m.synopsis||""}});
+      return{id:"k"+id,episodeCount:m.episodeCount||null,title:m.canonicalTitle,alt:m.titles?.en_jp||"",sub:[m.subtype,y].filter(Boolean).join(" • "),art:img(p),hero:img(m.coverImage?.original||p),meta:[m.subtype,cap(m.status),y,m.episodeCount&&m.episodeCount+" eps",m.episodeLength&&m.episodeLength+"m"],genres:[],desc:m.synopsis||""}});
 }
 const IMG="https://image.tmdb.org/t/p/";
 // TMDB genre ids differ for TV and movies; genres it lacks give an empty row.
 const TG={tv:{Action:10759,Adventure:10759,Comedy:35,Drama:18,Fantasy:10765,Mystery:9648,"Sci-Fi":10765},movie:{Action:28,Adventure:12,Comedy:35,Drama:18,Fantasy:14,Horror:27,Music:10402,Mystery:9648,Romance:10749,"Sci-Fi":878,Thriller:53}};
 function fromTmdb(m,type){const y=(m.first_air_date||m.release_date||"").slice(0,4),p=m.poster_path&&IMG+"w500"+m.poster_path,f=type==="tv"?"TV":"MOVIE";
-  return{id:"t"+type[0]+m.id,tm:{id:m.id,type},title:m.name||m.title,alt:m.original_name||m.original_title||"",sub:[f,y].filter(Boolean).join(" • "),art:img(p),hero:img(m.backdrop_path?IMG+"w1280"+m.backdrop_path:p),meta:[f,"",y],genres:[...new Set((m.genre_ids||[]).map(i=>Object.keys(TG[type]).find(n=>TG[type][n]===i)).filter(Boolean))].slice(0,3),desc:m.overview||""}}
+  return{id:"t"+type[0]+m.id,tm:{id:m.id,type},episodeCount:type==="tv"?(m.number_of_episodes||null):null,title:m.name||m.title,alt:m.original_name||m.original_title||"",sub:[f,y].filter(Boolean).join(" • "),art:img(p),hero:img(m.backdrop_path?IMG+"w1280"+m.backdrop_path:p),meta:[f,"",y],genres:[...new Set((m.genre_ids||[]).map(i=>Object.keys(TG[type]).find(n=>TG[type][n]===i)).filter(Boolean))].slice(0,3),desc:m.overview||""}}
 async function tmdbRow(x){
   if(["OVA","ONA","SPECIAL"].includes(x.format))return[];
   const type=x.format==="MOVIE"?"movie":"tv",tv=type==="tv";
