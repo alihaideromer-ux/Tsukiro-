@@ -46,6 +46,9 @@ var scriptPattern=/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi,scriptMatch;
 while((scriptMatch=scriptPattern.exec(fixture))!==null){
   if(scriptMatch[1].trim())new vm.Script(scriptMatch[1],{filename:'watch-runtime-host-adapter-fixture.html'});
 }
+assert.ok(fixture.indexOf("DEFAULT_FIXTURE_TITLE='Frieren: Beyond Journey")>=0,'fixture must define a stable default test title');
+assert.ok(fixture.indexOf('history.replaceState')>=0,'fixture must keep its canonical title/episode route in the URL for reloads');
+assert.ok(fixture.indexOf('persistFixtureRoute(route)')>=0,'episode navigation must persist the updated fixture route');
 (async function(){
   var h=makeHarness(),route=h.adapter.parseRoute('?title=Frieren&season=1&episode=2&tmdbId=100&anilistId=154587&malId=52991');
   assert.strictEqual(route.title,'Frieren');
@@ -155,9 +158,21 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   assert.strictEqual(h.dispatched.length,3,'next episode beyond the known season boundary must not be dispatched');
   boundary.destroy();
   bounded.destroy();
+
+  var reloadStorage=makeStorage();
+  var firstSession=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:reloadStorage,
+    search:'?title=Frieren&season=1&episode=2&tmdbId=100'});
+  h.getMountOptions().onEvent({eventVersion:1,type:'playback.progress',media:{},data:{position:47,duration:100}});
+  assert.strictEqual(reloadStorage.read()[0].position,47,'fixture session must persist playback progress before reload');
+  firstSession.destroy();
+  var reentered=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:reloadStorage,
+    search:'?title=Frieren&season=1&episode=2&tmdbId=100'});
+  assert.strictEqual(h.getMountOptions().context.playback.resumeAt,47,'re-entering the same canonical title/episode route must restore saved playback position');
+  reentered.destroy();
+
   assert.strictEqual(host.getRuntimeInfo().runtimeVersion,'0.1.1');
   host.destroy();
   host.destroy();
-  assert.strictEqual(h.destroyed(),5,'each mounted Runtime instance must be destroyed exactly once');
+  assert.strictEqual(h.destroyed(),7,'each mounted Runtime instance must be destroyed exactly once');
   process.stdout.write('Tsukiro Yozora host adapter tests passed.\n');
 })().catch(function(error){process.stderr.write(error.stack+'\n');process.exitCode=1;});
