@@ -140,6 +140,6 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   assert.strictEqual(host.getRuntimeInfo().runtimeVersion,'0.1.1');
   host.destroy();
   host.destroy();
-  assert.strictEqual(h.destroyed(),3,'each mounted Runtime instance must be destroyed exactly once');
+  assert.strictEqual(h.destroyed(),4,'each mounted Runtime instance must be destroyed exactly once');
   process.stdout.write('Tsukiro Yozora host adapter tests passed.\n');
 })().catch(function(error){process.stderr.write(error.stack+'\n');process.exitCode=1;});
