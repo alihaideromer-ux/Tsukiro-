@@ -304,3 +304,16 @@ This is a staging branch test harness. It does not change `watch.html`, `yozora-
 ### Title-page handoff verification record
 
 The title-page handoff implementation and static route assertions passed Unified system tests run [53133284166](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53133284166): all five jobs passed, including host adapter and playback engine on Node 13.14.0 and Node 22, plus proxy-worker. Cloudflare Pages deployment from the updated branch completed successfully at https://feat-yozora-watch-runtime-ho.tsukiro-pr-preview.pages.dev (deployment `f4d3f0b7-15b9-42b2-9d6b-28d9c685c8c6`). CI and deployment establish code/test/build success; the title-page-to-fixture browser flow and reload behavior still require user verification in Vivo Browser.
+
+
+## Title-page automatic playback handoff — 2027-01-01
+
+The user confirmed the title-page Watch action successfully opens the fixture with the selected title, but the fixture still required manually pressing **Use title** before playback resolution. This showed that route handoff alone did not complete the title-selection lifecycle.
+
+The staging-only fixture now automatically:
+- Searches the title received from the Tsukiro title-page Watch action.
+- Selects a result only when its normalized title exactly matches the handed-off title.
+- Calls the Runtime episode resolver after exact selection, without requiring the user to press **Use title**.
+- Logs each automatic-start phase and reports a visible error/stop state if an exact match or resolution is unavailable.
+
+Automatic start is limited to source=title-page; direct fixture visits retain the manual diagnostic flow. The change is confined to the fixture and its regression assertions. It does not alter watch.html, yozora-config.js, production routing, stable promotion, HLS Proxy, Lab, or Android. PR #18 remains draft/open/unmerged. CI, deployment and browser playback on the new preview must be verified separately; this implementation is not yet browser-accepted.
