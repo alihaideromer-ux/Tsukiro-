@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050505">
+<title>Tsukiro · Yozora Runtime Host Adapter Fixture</title>
+<style>
+:root{color-scheme:dark;background:#050505;color:#f4f4f5;font:14px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;padding:22px;max-width:1040px;margin-inline:auto}
+.note{color:#a1a1aa;font-size:12px;line-height:1.6;margin:0 0 16px}
+#fixture-status{padding:10px 12px;border:1px solid #333;border-radius:8px;margin:0 0 16px}
+#fixture-status[data-state=error]{border-color:#a44;color:#fca5a5}
+#fixture-events{border-top:1px solid #29292f;margin-top:18px;padding-top:12px;color:#a1a1aa;font:11px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}
+</style>
+</head>
+<body>
+<p class="note">WR-4 candidate host fixture. This exercises the isolated Tsukiro adapter against the Yozora staging Runtime. It does not replace watch.html. Bootstrap integrity metadata is fetched from the same distribution origin for this diagnostic fixture only; a real host deployment must pin the SHA-384 value in reviewed configuration.</p>
+<p class="note">Requires Yozora Runtime 0.1.1 and Loader 1.1.0 to be published to staging. Progress events write to this preview origin's existing Continue Watching storage key.</p>
+<p id="fixture-status" role="status" aria-live="polite">Preparing the Yozora host adapter…</p>
+<main id="yozora-watch-root"></main>
+<pre id="fixture-events" aria-label="Runtime event log"></pre>
+<script src="../packages/yozora-watch-runtime/tsukiro-host-adapter.js"></script>
+<script>
+(function(){
+'use strict';
+var DISTRIBUTION='https://yozora-watch-runtime-staging.alihaideromer.workers.dev';
+var status=document.getElementById('fixture-status');
+var events=document.getElementById('fixture-events');
+var target=document.getElementById('yozora-watch-root');
+var host=null;
+function log(message){
+  events.textContent=(String(message)+'\n'+events.textContent).slice(0,8000);
+}
+function fail(error){
+  status.setAttribute('data-state','error');
+  status.textContent='Host adapter fixture failed: '+(error&&error.message||String(error));
+  log('ERROR · '+(error&&error.message||String(error)));
+  console.error('[Tsukiro Runtime fixture]',error);
+}
+if(!window.TsukiroYozoraHostAdapter){fail(new Error('Host adapter script did not register.'));return;}
+fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json',{cache:'no-store',credentials:'omit'})
+.then(function(response){
+  if(!response.ok)throw new Error('Could not read staging loader metadata · HTTP '+response.status);
+  return response.json();
+})
+.then(function(metadata){
+  if(!metadata||metadata.loaderVersion!=='1.1.0'||metadata.path!=='/bootstrap/yozora-watch-loader.js'){
+    throw new Error('Staging must publish Runtime Loader 1.1.0 before this fixture can mount.');
+  }
+  return window.TsukiroYozoraHostAdapter.mount({
+    target:target,
+    runtimeConfig:{
+      channel:'staging',
+      manifestUrl:DISTRIBUTION+'/channels/staging.json',
+      loaderUrl:DISTRIBUTION+metadata.path,
+      loaderIntegrity:metadata.integrity,
+      loaderVersion:metadata.loaderVersion
+    },
+    search:location.search||'?title=Frieren%3A%20Beyond%20Journey%27s%20End&season=1&episode=1&anilistId=154587&malId=52991',
+    onEvent:function(event){
+      if(event.type==='runtime.ready')status.textContent='Yozora Runtime mounted through Tsukiro host adapter. Check version panel, discovery and playback.';
+      if(event.type==='runtime.error')status.textContent='Runtime reported an error · '+event.data.message;
+      if(event.type==='playback.progress')log('PROGRESS · '+Math.floor(event.data.position)+' / '+Math.floor(event.data.duration));
+      else log(event.type+' · '+JSON.stringify(event.data||{}));
+    },
+    onNavigate:function(data,route){
+      log('HOST NAVIGATION REQUEST · '+JSON.stringify({direction:data.direction,season:route.season,episode:route.episode}));
+      status.textContent='Runtime requested episode navigation. The host adapter surfaced the request; catalogue routing remains host-owned.';
+    },
+    onError:function(error){fail(error);}
+  });
+})
+.then(function(instance){
+  if(!instance)return;
+  host=instance;
+  window.tsukiroYozoraHost=host;
+  log('HOST MOUNTED · '+JSON.stringify(host.getRuntimeInfo()));
+})
+.catch(fail);
+window.addEventListener('pagehide',function(){if(host)host.destroy();});
+})();
+</script>
+</body>
+</html>
