@@ -45,7 +45,7 @@ The current page therefore still duplicates the responsibilities that WR-2 moved
 
 ### Configuration boundary
 
-The host must not choose providers, provider order, resolver URLs, individual source URLs, vendor script URLs or Runtime asset paths. Runtime channel and release origin are deployment configuration. The Runtime's required Worker/proxy configuration must be supplied through a Yozora-owned, validated configuration contract rather than being reimplemented in watch.html. Yozora PR #46 (https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/46) implements the channel-owned Worker configuration and allowlist validation. It remains unmerged and untested to completion; WR-4 must not depend on it until CI passes and a compatible Runtime release is published to staging.
+The host must not choose providers, provider order, resolver URLs, individual source URLs, vendor script URLs or Runtime asset paths. Runtime channel and release origin are deployment configuration. The Runtime's required Worker/proxy configuration must be supplied through a Yozora-owned, validated configuration contract rather than being reimplemented in watch.html. Yozora PR #46 (https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/46) implements the channel-owned Worker configuration and allowlist validation. It remains draft/unmerged and Runtime 0.1.1 is not yet published to staging; the host adapter must not be mounted against the current 0.1.0 channel until the compatible release is published.
 
 ## Implementation sequence
 
@@ -101,7 +101,7 @@ This branch may implement and test the isolated adapter and fixture. Do not repl
 
 ## Cross-repository dependency — 2027-01-01
 
-The host audit found that Runtime 0.1.0 requires workerBase at mount time. The consumer must not supply this infrastructure setting. Yozora PR #46 adds channel-owned Worker configuration, validates the staging/stable endpoint boundary, and prepares Runtime 0.1.1 / loader 1.1.0. WR-4 adapter implementation will use this contract only after the PR's Node 13.14 and Node 22 CI passes and the compatible staging release is published. Until then, the existing Tsukiro watch page and configuration remain unchanged.
+The host audit found that Runtime 0.1.0 requires workerBase at mount time. The consumer must not supply this infrastructure setting. Yozora PR #46 adds channel-owned Worker configuration, validates the staging/stable endpoint boundary, and prepares Runtime 0.1.1 / loader 1.1.0. Its full Node 13.14, Node 22 and Worker CI passed in run 53063212154. The PR remains draft/unmerged and the compatible staging release has not been published. The adapter is implemented in isolation, but the candidate fixture cannot mount until the release is published. Until then, the existing Tsukiro watch page and configuration remain unchanged.
 
 
 ## Initial adapter implementation — 2027-01-01
