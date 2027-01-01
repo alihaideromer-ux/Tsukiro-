@@ -35,6 +35,11 @@ function config(){
     loaderIntegrity:'sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==',
     loaderVersion:'1.1.0'};
 }
+var fixture=fs.readFileSync(__dirname+'/../examples/watch-runtime-host-adapter-fixture.html','utf8');
+var scriptPattern=/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi,scriptMatch;
+while((scriptMatch=scriptPattern.exec(fixture))!==null){
+  if(scriptMatch[1].trim())new vm.Script(scriptMatch[1],{filename:'watch-runtime-host-adapter-fixture.html'});
+}
 (async function(){
   var h=makeHarness(),route=h.adapter.parseRoute('?title=Frieren&season=1&episode=2&tmdbId=100&anilistId=154587&malId=52991');
   assert.strictEqual(route.title,'Frieren');
