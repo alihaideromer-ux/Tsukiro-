@@ -48,7 +48,7 @@ assert.ok(titlePage.indexOf('return "watch.html?"+q.toString()')>=0,'normal titl
 var watchPage=fs.readFileSync(__dirname+'/../watch.html','utf8');
 assert.ok(watchPage.indexOf("params.get('watchRuntimeHostAdapter')==='1'")>=0,'watch.html must route the preview integration flag to the hosted Runtime page');
 var hostedWatch=fs.readFileSync(__dirname+'/../watch-runtime.html','utf8');
-var hostedScriptPattern=new RegExp('<script(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/script>','gi'),hostedScriptMatch;
+var hostedScriptPattern=new RegExp('<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>','gi'),hostedScriptMatch;
 while((hostedScriptMatch=hostedScriptPattern.exec(hostedWatch))!==null){
   if(hostedScriptMatch[1].trim())new vm.Script(hostedScriptMatch[1],{filename:'watch-runtime.html'});
 }
