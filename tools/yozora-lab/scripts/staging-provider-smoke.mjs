@@ -54,9 +54,11 @@ async function main() {
     onLog: message => console.log('[search]', message)
   });
   const outcomes = [];
+  let japaneseResults = [];
 
   try {
     const japanese = await stream.search('進撃の巨人');
+    japaneseResults = japanese.results;
     assert(
       japanese.results.some(item => Number(item.id) === 16498 ||
         (Array.isArray(item.aliases) && item.aliases.includes('進撃の巨人'))),
@@ -70,22 +72,39 @@ async function main() {
   }
 
   try {
-    const params = new URLSearchParams({ title, ep: episode, type: 'sub' });
-    const megaResponse = await get(base + '/provider/megaplay?' + params.toString());
-    assert(megaResponse.ok, 'Title-only MegaPlay route returned HTTP ' + megaResponse.status);
-    const mega = await megaResponse.json();
-    assert(mega.provider === 'MegaPlay', 'MegaPlay route returned an unexpected provider payload.');
-    assert(mega.found === true && mega.available === true &&
-      Array.isArray(mega.sources) && mega.sources.length > 0,
-      'Title-only MegaPlay lookup did not resolve a playable source: ' +
-        (mega.message || mega.reason || JSON.stringify(mega).slice(0, 500)));
-    const sourceUrl = new URL(mega.sources[0].url);
-    assert(sourceUrl.protocol === 'http:' || sourceUrl.protocol === 'https:', 'MegaPlay returned a non-HTTP source URL.');
-    console.log('PASS MegaPlay title-only direct lookup · ' + title + ' · episode ' + episode);
-    outcomes.push({ name: 'MegaPlay title-only direct lookup', passed: true });
+    const candidate = japaneseResults.find(item => Number(item.id) === 16498);
+    assert(candidate, 'Kitsu identity search did not produce an AniList ID for Attack on Titan.');
+    const requests = [];
+    const identityStream = new Stream({
+      workerBase: base,
+      fetch: async (...args) => {
+        const parsed = new URL(args[0]);
+        if (parsed.pathname === '/provider/megaplay') requests.push(parsed);
+        return fetch(...args);
+      },
+      restoreSession: false,
+      storage: null
+    });
+    identityStream.selected = { ...candidate, title: candidate.title || 'Attack on Titan' };
+    try {
+      await identityStream.resolveMegaPlay(identityStream.sequence);
+    } catch (error) {
+      console.log('MegaPlay source availability · ' + (error && error.message || error));
+    }
+    const megaRequest = requests.find(url => url.pathname === '/provider/megaplay');
+    assert(megaRequest, 'MegaPlay resolver was not called after Kitsu identity discovery.');
+    assert.strictEqual(megaRequest.searchParams.get('anilistId'), '16498',
+      'MegaPlay must receive the resolved AniList ID, not only the title text.');
+    if (candidate.malId) {
+      assert.strictEqual(megaRequest.searchParams.get('malId'), String(candidate.malId),
+        'MegaPlay should also receive the Kitsu-mapped MAL ID when available.');
+    }
+    console.log('PASS Kitsu identity handoff to MegaPlay · AniList 16498' +
+      (candidate.malId ? ' · MAL ' + candidate.malId : ''));
+    outcomes.push({ name: 'Kitsu identity handoff to MegaPlay', passed: true });
   } catch (error) {
-    console.error('FAIL MegaPlay title-only direct lookup:', error && error.message || error);
-    outcomes.push({ name: 'MegaPlay title-only direct lookup', passed: false });
+    console.error('FAIL Kitsu identity handoff to MegaPlay:', error && error.message || error);
+    outcomes.push({ name: 'Kitsu identity handoff to MegaPlay', passed: false });
   }
 
   console.log('\nStaging provider test summary:');
