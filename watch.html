@@ -73,6 +73,7 @@ button.secondary{border:1px solid var(--line);background:#19191e;color:#fff;bord
         <div class="episode-stepper"><button id="episodePrevious" type="button" aria-label="Previous episode">← Previous</button><button id="episodeNext" class="primary" type="button" aria-label="Next episode">Next episode →</button></div>
       </div>
     </section>
+    <section class="watch-panel watch-episodes"><div class="episodes-heading"><h2>Episodes</h2><span id="episodeCountLabel">Loading…</span></div><div class="watch-episode-list" id="episodeList" aria-live="polite"><p class="episode-list-empty">Loading episode list…</p></div></section>
     <section class="watch-panel"><p class="watch-aside-label">Playback</p><p class="watch-aside-copy">Tsukiro saves your viewing position automatically. Refreshing the page or returning to this episode restores your last position.</p></section>
     <details class="advanced-tools"><summary>Advanced playback tools</summary><div class="advanced-content">
       <section class="panel"><h2>Manual title lookup</h2>
@@ -143,7 +144,7 @@ try{await loadDependency('packages/yozora-playback/src/core/hls-engine.js','Yozo
 var WORKER=window.TSUKIRO_YOZORA_CONFIG.worker.baseUrl;
 var PROXY_BASE=WORKER+(window.TSUKIRO_YOZORA_CONFIG.worker.proxyPath||'/proxy/stream');
 var params=new URLSearchParams(location.search);
-var title=params.get('title')||'Unknown anime',episode=Number(params.get('episode'))||1,season=Number(params.get('season'))||1,episodeName=params.get('name')||('Episode '+episode),tmdbId=params.get('tmdbId')||'',poster=params.get('poster')||'',episodeCount=Number(params.get('episodeCount'))||0,directAniListId=Number(params.get('anilistId'))||0,directMalId=Number(params.get('malId'))||0;
+var title=params.get('title')||'Unknown anime',episode=Number(params.get('episode'))||1,season=Number(params.get('season'))||1,episodeName=params.get('name')||('Episode '+episode),tmdbId=params.get('tmdbId')||'',poster=params.get('poster')||'',episodeCount=Number(params.get('episodeCount'))||0,directAniListId=Number(params.get('anilistId'))||0,kitsuId=Number(params.get('kitsuId'))||0,tmdbType=params.get('tmdbType')||'',directMalId=Number(params.get('malId'))||0;
 var progressKey="tsukiro_continue_watching_v1",progressId=(tmdbId||title.toLowerCase().replace(/[^a-z0-9]+/g,"-"))+"_"+season+"_"+episode;
 $('status').textContent='Initializing player…';
 function readProgress(){try{var a=JSON.parse(localStorage.getItem(progressKey)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
@@ -160,6 +161,43 @@ $('sideEpisode').textContent='Season '+season+' · Episode '+episode+(episodeCou
 $('episodePrevious').disabled=episode<=1;
 $('episodeNext').disabled=!!episodeCount&&episode>=episodeCount;
 if(poster){try{var posterUrl=new URL(poster,location.href);if(posterUrl.protocol==='https:'||posterUrl.protocol==='http:'){$('seriesPosterImage').src=posterUrl.href;$('seriesPosterImage').hidden=false;}}catch(error){log('Series artwork URL unavailable · '+error.message);}}
+async function loadWatchEpisodes(){
+  var items=[];
+  try{
+    if(tmdbId&&tmdbType==='tv'){
+      var token='eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJmMjA2OGRlOWRkYTE4MmQyNzYwMjMxODJjMjhmOTQ1NiIsIm5iZiI6MTc5NDAzNDE4Mi43MjgsInN1YiI6IjZhZWVjYTA2YzIzODlhZjQxMTE0ZTM0MCIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.JaSESSPnuOVKQZjD86Pg44BKsD8Rocbz_Sx0Ec3Ezd0';
+      var response=await fetch('https://api.themoviedb.org/3/tv/'+encodeURIComponent(tmdbId)+'/season/'+season,{headers:{Authorization:'Bearer '+token,Accept:'application/json'}});
+      if(!response.ok)throw new Error('TMDB HTTP '+response.status);
+      var data=await response.json();
+      items=(data.episodes||[]).map(function(e){return{number:e.episode_number,title:e.name||('Episode '+e.episode_number),image:e.still_path?'https://image.tmdb.org/t/p/w300'+e.still_path:'',date:e.air_date||''};});
+    }else if(directAniListId||kitsuId){
+      var identity=directAniListId?'anilist_id='+encodeURIComponent(directAniListId):'kitsu_id='+encodeURIComponent(kitsuId);
+      var response=await fetch('https://api.ani.zip/mappings?'+identity);
+      if(!response.ok)throw new Error('AniZip HTTP '+response.status);
+      var data=await response.json();
+      items=Object.entries(data.episodes||{}).filter(function(entry){return /^\\d+$/.test(entry[0]);}).map(function(entry){var e=entry[1]||{},number=Number(entry[0]);return{number:number,title:(e.title&&(e.title.en||e.title['x-jat']))||('Episode '+number),image:e.image||'',date:e.airdate||''};}).sort(function(a,b){return a.number-b.number;});
+    }
+  }catch(error){log('Episode list unavailable · '+error.message);}
+  if(!items.length){$('episodeCountLabel').textContent=episodeCount?episodeCount+' episodes':'Episode navigation';$('episodeList').innerHTML='<p class="episode-list-empty">The episode list is unavailable for this title. Use Previous and Next to navigate.</p>';return;}
+  episodeCount=episodeCount||items.length;
+  $('sideEpisode').textContent='Season '+season+' · Episode '+episode+(episodeCount?' of '+episodeCount:'');
+  $('episodeCountLabel').textContent=items.length+' episodes';
+  $('episodeNext').disabled=episode>=episodeCount;
+  var list=$('episodeList');list.innerHTML='';
+  items.forEach(function(item){
+    var link=document.createElement('a'),thumb=document.createElement('span'),copy=document.createElement('span'),name=document.createElement('strong'),date=document.createElement('small');
+    link.className='watch-episode-link'+(Number(item.number)===episode?' active':'');
+    var url=new URL(location.href);url.searchParams.set('episode',String(item.number));url.searchParams.set('name',item.title);link.href=url.href;
+    link.setAttribute('aria-label','Play '+title+' episode '+item.number);
+    thumb.className='watch-episode-thumb';
+    if(item.image){var img=document.createElement('img');img.loading='lazy';img.alt='';img.src=item.image;thumb.appendChild(img);}
+    copy.className='watch-episode-copy';name.textContent=String(item.number).padStart(2,'0')+' · '+item.title;date.textContent=item.date||'Episode '+item.number;
+    copy.append(name,date);link.append(thumb,copy);list.appendChild(link);
+  });
+  var active=list.querySelector('.watch-episode-link.active');
+  if(active&&episode>4){requestAnimationFrame(function(){active.scrollIntoView({block:'nearest'});});}
+}
+
 $('search').value=title;
 function status(message,kind){$('status').textContent=message;$('status').className='status '+(kind||'');}
 
@@ -265,6 +303,7 @@ function navigateEpisode(delta){var next=Math.max(1,episode+delta);if(episodeCou
 $('episodePrevious').addEventListener('click',function(){navigateEpisode(-1);});
 $('episodeNext').addEventListener('click',function(){navigateEpisode(1);});
 function continueAutomaticPlayback(found){if(selected)return found;var matches=found&&Array.isArray(found.results)?found.results:[];var top=matches[0],second=matches[1];var score=Number(top&&top.score)||0;var gap=second?score-(Number(second.score)||0):Infinity;if(top&&score>=84&&gap>=12){log('Automatic title selection · '+top.title+' · score '+score+' · confidence gap '+(gap===Infinity?'unique':gap)+'.');choose(top);return found;}log('No safe unique catalogue identity · falling back to automatic MegaPlay title lookup.');searchMegaPlayDirect();return found;}
+loadWatchEpisodes();
 checkWorker();stream.restoreSession().then(function(result){if(result&&result.restored){mode=stream.mode;log('Session restore complete · skipped title discovery.');return;}if(directAniListId||directMalId){stream.select({id:directAniListId,malId:directMalId,title:title,provider:'Tsukiro identity'});selected=stream.selected;log('Direct title identity · '+(directAniListId?'AniList '+directAniListId:'')+(directMalId?' · MAL '+directMalId:'')+' · skipping redundant discovery.');return resolve();}log('No reusable playback session · starting normal title discovery.');return searchTitles(title,true).then(continueAutomaticPlayback);}).catch(function(error){log('Session restore failed · '+error.message+' · starting normal title discovery.');return searchTitles(title,true).then(continueAutomaticPlayback);});
 })();
 });
