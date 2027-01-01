@@ -114,9 +114,11 @@ function autoStartTitlePage(instance){
       status.textContent='Title received, but Yozora did not return an exact match. Choose the correct title manually.';
       return null;
     }
+    var resumeAt=typeof instance.prepareResumeForTitle==='function'?instance.prepareResumeForTitle(results[match].title||title):0;
+    log('AUTO-START · saved resume prepared · '+JSON.stringify({title:results[match].title||title,resumeAt:resumeAt}));
     runtime.selectResult(match);
     log('AUTO-START · exact title selected · '+title);
-    status.textContent='Title selected. Resolving the episode automatically…';
+    status.textContent=resumeAt>0?'Saved position found ('+Math.floor(resumeAt)+'s). Resolving episode and restoring playback…':'Title selected. Resolving the episode automatically…';
     return Promise.resolve(runtime.resolve()).then(function(resolved){
       log('AUTO-START RESOLVE · '+JSON.stringify({title:title,episode:fixtureEntryParams.get('episode'),resolved:!!resolved}));
       if(resolved)status.textContent='Title and episode resolved from the Tsukiro Watch action. Playback is starting.';
