@@ -1,6 +1,6 @@
 # Yozora Watch Runtime — Tsukiro Integration Architecture
 
-**Status:** Architecture baseline / implementation not started  
+**Status:** WR-0 architecture baseline; Yozora WR-1/WR-2 implemented; WR-3 Runtime 0.1.0 published to staging; user-confirmed staging-loader connection/version-panel acceptance; WR-4 host adapter planning started  
 **Date:** 2027-01-01  
 **Branch:** `yozora-watch-runtime-architecture-v1`  
 **Tsukiro base:** `main` at `579506ed095596d55a5a24f307429d8c949ce059`
@@ -35,7 +35,7 @@ The current `main` Watch Page loads Yozora implementation files from Tsukiro-loc
 
 A previous Tsukiro branch, `yozora-sdk-consolidation-pin-v1`, introduced an immutable Git commit pin through `yozora-config.js` and documented the existing SDK boundary. That is useful version-pinning work, but it still exposes separate low-level playback and stream APIs to the Watch Page. It does not provide one runtime that owns the complete watch experience.
 
-The current Yozora SDK exposes separate `YozoraPlayback` and `YozoraStreamOrchestrator` APIs. The Yozora repository does not yet expose the proposed unified `YozoraWatchRuntime.mount(...)` contract.
+The Yozora repository now exposes `YozoraWatchRuntime.mount(...)`, the Runtime-owned watch UI, and a versioned release loader. Runtime `0.1.0` is published to the staging distribution Worker. The user has confirmed that the staging-loader fixture connects and displays the version panel. Real-title discovery, actual playback, and the Tsukiro host adapter remain separate acceptance gates.
 
 ## 3. Target ownership
 
@@ -107,7 +107,7 @@ var watch = await window.YozoraWatchRuntime.mount({
 });
 ```
 
-This is a proposed API shape for contract design; it is not implemented or available in the current SDK.
+This API is implemented in the Yozora Runtime branch and published to staging as Runtime `0.1.0`. The host adapter must still validate the actual Tsukiro context and event mapping before replacing the current watch page.
 
 The host must not pass provider names, provider order, resolver URLs, Worker proxy paths, or provider-specific options. Those belong to Yozora.
 
@@ -174,14 +174,14 @@ A host contract change is allowed only when a feature truly requires new applica
 
 ## 8. Migration sequence
 
-1. **Architecture baseline (this branch):** document ownership, contract, delivery and acceptance criteria.
-2. **Runtime contract prototype:** define the formal schema, event names, lifecycle, error model, compatibility negotiation and manifest format in Yozora.
-3. **Runtime facade:** wrap the existing Stream Orchestrator and Playback SDK behind one runtime API. Do not rewrite working provider or player internals merely to create the facade.
-4. **Runtime UI ownership:** move provider/search/source/player controls and diagnostics from the Tsukiro Watch Page into the Yozora Runtime. Keep Tsukiro progress persistence and app navigation in Tsukiro.
-5. **Host bootstrap:** replace Tsukiro's vendored SDK loading and provider-specific Watch Page logic with the stable bootstrap and context contract.
-6. **Compatibility harness:** test multiple Runtime releases against the same unchanged Tsukiro host fixture.
+1. **Architecture baseline:** documented in this branch.
+2. **Runtime contract:** implemented in Yozora WR-0/WR-1; staging loader and version-panel connection accepted by the user.
+3. **Runtime facade:** implemented in Yozora WR-1.
+4. **Runtime UI ownership:** implemented in Yozora WR-2. The Tsukiro page still contains its old UI and orchestration and has not yet been migrated.
+5. **Host bootstrap (WR-4):** implement a feature-isolated host adapter, then migrate the watch page only after compatibility and staging acceptance.
+6. **Compatibility harness (WR-5):** test multiple Runtime releases against the same unchanged Tsukiro host fixture.
 7. **Staging acceptance:** verify discovery, provider selection, Sub/Dub, playback, failover, quality/audio/subtitles, resume/progress, episode navigation, diagnostics, offline/error states and rollback.
-8. **Stable promotion:** only after acceptance; no production pin or Worker migration as part of this architecture-documentation milestone.
+8. **Stable promotion:** only after all host acceptance gates; requires separate approval.
 
 ## 9. Acceptance criteria
 
@@ -203,7 +203,7 @@ The architecture is successful when all of the following are demonstrated:
 - No Worker route or production Worker change.
 - No migration of Tsukiro progress storage into Yozora.
 - No merge into either default branch.
-- No claim that the Runtime or manifest loader exists yet.
+- No production pin, stable promotion, Worker route change or production deployment without separate approval.
 
 ## Related Yozora contract
 
