@@ -112,7 +112,12 @@ function ensureLoader(config){
   return loaderPromise;
 }
 function dispatchNavigation(route,data){
-  var detail={direction:Number(data&&data.direction)<0?-1:1,season:route.season,episode:route.episode,
+  var raw=Number(data&&data.direction);
+  if(raw!==1&&raw!==-1)return {available:false,reason:'invalid-direction',seriesId:seriesIdentity(route)};
+  if(!route.episodeCount)return {available:false,reason:'episode-count-unknown',seriesId:seriesIdentity(route)};
+  var targetEpisode=route.episode+raw;
+  if(targetEpisode<1||targetEpisode>route.episodeCount)return {available:false,reason:'outside-known-season',seriesId:seriesIdentity(route)};
+  var detail={available:true,direction:raw,season:route.season,episode:route.episode,targetEpisode:targetEpisode,
     episodeCount:route.episodeCount,seriesId:seriesIdentity(route)};
   if(typeof root.CustomEvent==='function'&&root.dispatchEvent){
     root.dispatchEvent(new root.CustomEvent('tsukiro:episode-navigation-requested',{detail:detail}));
@@ -163,8 +168,9 @@ function mount(options){
     if(event.type==='playback.progress'&&event.data)persist(event.data.position,event.data.duration);
     if(event.type==='playback.ended'&&event.data)persist(event.data.position,event.data.duration);
     if(event.type==='episode.navigation-requested'){
-      if(typeof options.onNavigate==='function')options.onNavigate(event.data||{},route);
-      else dispatchNavigation(route,event.data||{});
+      var navigation=dispatchNavigation(route,event.data||{});
+      if(navigation.available&&typeof options.onNavigate==='function')options.onNavigate(navigation,route);
+      else if(!navigation.available&&typeof options.onEvent==='function')try{options.onEvent({eventVersion:1,type:'host.navigation-unavailable',media:context.media,data:navigation});}catch(ignore){}
     }
     if(typeof options.onEvent==='function')try{options.onEvent(event);}catch(ignore){}
   }
