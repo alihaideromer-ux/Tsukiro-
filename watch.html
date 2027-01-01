@@ -461,7 +461,7 @@ var EG=[["#8a8a8a","#111"],["#b0b0b0","#222"],["#666","#0a0a0a"],["#9a9a9a","#1a
 var WATCH_PARAMS=new URLSearchParams(location.search);
 var WATCH_TITLE=WATCH_PARAMS.get("title")||WATCH_PARAMS.get("series")||"Anime";
 var WATCH_EPISODE=Math.max(1,Number(WATCH_PARAMS.get("episode"))||1);
-var WATCH_SEASON=Math.max(1,Number(WATCH_PARAMS.get("season"))||1);
+var WATCH_SEASON=Math.max(1,Number(WATCH_PARAMS.get("season"))||1),WATCH_SEASON_EXPLICIT=WATCH_PARAMS.has("season");
 var WATCH_TMDB_ID=WATCH_PARAMS.get("tmdbId")||"";
 var WATCH_ANILIST_ID=Number(WATCH_PARAMS.get("anilistId"))||0,WATCH_MAL_ID=Number(WATCH_PARAMS.get("malId"))||0;
 var TMDB_KEY="eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJmMjA2OGRlOWRkYTE4MmQyNzYwMjMxODJjMjhmOTQ1NiIsIm5iZiI6MTc5NDAzNDE4Mi43MjgsInN1YiI6IjZhZWVjYTA2YzIzODlhZjQxMTE0ZTM0MCIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.JaSESSPnuOVKQZjD86Pg44BKsD8Rocbz_Sx0Ec3Ezd0",TMDB_SHOW=WATCH_TITLE,TM={},tmId=0;
@@ -858,8 +858,8 @@ function season(k){
   if(!e.length)toast("AniList has no episode count for this season yet");
  }).catch(function(){TM[k]={n:q[0],e:[]};sel=k;sc=k;ei=0;rWatch();toast("Episode metadata is unavailable for this season")});
 }
-var ANI_SEASONS=[];
-getAniListSeasons().then(function(list){
+var ANI_SEASONS=[],ANI_SEASONS_READY;
+ANI_SEASONS_READY=getAniListSeasons().then(function(list){
  if(!Array.isArray(list)||!list.length)throw new Error("AniList returned no season identities");
  ANI_SEASONS=list.slice(0,S.length);
  SN=ANI_SEASONS.map(function(anime,k){
@@ -867,9 +867,25 @@ getAniListSeasons().then(function(list){
   S[k][0]=name;
   return["Season "+(k+1)+" · "+name,count?count+" episodes":"Episode count unavailable",0,k+1,{id:Number(anime.id)||0,malId:Number(anime.idMal)||0,title:name}];
  });
- var initial=Math.min(Math.max(0,WATCH_SEASON-1),SN.length-1);
+ var baseIndex=ANI_SEASONS.findIndex(function(anime){
+  return (WATCH_ANILIST_ID&&Number(anime.id)===WATCH_ANILIST_ID)||
+    (!WATCH_ANILIST_ID&&WATCH_MAL_ID&&Number(anime.idMal)===WATCH_MAL_ID);
+ });
+ var initial=WATCH_SEASON_EXPLICIT?Math.min(Math.max(0,WATCH_SEASON-1),SN.length-1):Math.max(0,baseIndex);
+ if(typeof season!=="undefined"&&!WATCH_SEASON_EXPLICIT)season=initial+1;
+ if(typeof progressId!=="undefined"){
+  progressId=(tmdbId||title.toLowerCase().replace(/[^a-z0-9]+/g,"-"))+"_"+(typeof season!=="undefined"?season:initial+1)+"_"+episode;
+  if(typeof savedProgress==="function"){
+   resumeEntry=savedProgress();resumeAt=resumeEntry&&resumeEntry.position>5?Number(resumeEntry.position):0;
+   if(typeof stream!=="undefined"&&stream)stream.resumeAt=resumeAt;
+  }
+ }
  season(initial);
-}).catch(function(){showAniListFailure("Could not load AniList season identities. Reload the page to retry.");});
+ return ANI_SEASONS;
+}).catch(function(error){
+ showAniListFailure("Could not load AniList season identities. "+(error&&error.message?error.message:"Reload the page to retry."));
+ return [];
+});
 (function(){if(matchMedia("(prefers-reduced-motion: reduce)").matches||!window.IntersectionObserver)return;
 document.querySelectorAll(".row").forEach(function(r){var flick=false,pts=[],seen=new WeakSet();
 function add(e){var t=performance.now();pts.push([t,e.changedTouches[0].clientX]);while(t-pts[0][0]>100)pts.shift()}
@@ -1038,9 +1054,9 @@ async function resolveAniListSeasonIdentity(base,targetSeason){
 function resolve(){
   if(!stream||!selected){status('Search and select a valid anime title first.','bad');return Promise.resolve();}
   $('sub').disabled=false;$('dub').disabled=false;
-  var identityWork=Promise.resolve();
-  if(Array.isArray(ANI_SEASONS)&&ANI_SEASONS.length){
-    identityWork=resolveAniListSeasonIdentity(seasonIdentityBase,season).then(function(mapped){
+  var identityWork=Promise.resolve(ANI_SEASONS_READY).then(function(){
+    if(!Array.isArray(ANI_SEASONS)||!ANI_SEASONS.length)return;
+    return resolveAniListSeasonIdentity(seasonIdentityBase,season).then(function(mapped){
       var identityKey=String(mapped.id)+'|'+String(mapped.malId||'')+'|'+season;
       if(seasonIdentityApplied!==identityKey){
         selected.id=mapped.id;selected.malId=mapped.malId||0;selected.title=mapped.title||selected.title;
@@ -1050,7 +1066,7 @@ function resolve(){
         $('matchNote').textContent='Season '+season+' identity: '+selected.title+' · AniList '+selected.id;
       }
     });
-  }
+  });
   return identityWork.then(function(){
     beginPlaybackTiming(selected.title+' · Season '+season+' · Episode '+episode+' · '+mode);
     stream.setMode(mode);
