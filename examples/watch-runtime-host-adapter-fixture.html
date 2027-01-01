@@ -16,7 +16,7 @@
 </head>
 <body>
 <p class="note">WR-4 candidate host fixture. This exercises the isolated Tsukiro adapter against the Yozora staging Runtime. It does not replace watch.html. Bootstrap integrity metadata is fetched from the same distribution origin for this diagnostic fixture only; a real host deployment must pin the SHA-384 value in reviewed configuration.</p>
-<p class="note">Requires Yozora Runtime 0.1.1 and Loader 1.1.0 to be published to staging. Progress events write to this preview origin's existing Continue Watching storage key.</p>
+<p class="note">Yozora Runtime 0.1.1 / Loader 1.1.0 is published to the staging distribution Worker. This fixture must still prove that the Tsukiro adapter can load that channel, mount the Runtime, and display its version panel. Progress events write to this preview origin's existing Continue Watching storage key.</p>
 <p id="fixture-status" role="status" aria-live="polite">Preparing the Yozora host adapter…</p>
 <main id="yozora-watch-root"></main>
 <pre id="fixture-events" aria-label="Runtime event log"></pre>
