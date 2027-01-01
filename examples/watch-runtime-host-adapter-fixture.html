@@ -88,7 +88,7 @@ fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json',{cache:'no-store',credenti
       if(event.type==='runtime.ready')status.textContent='Yozora Runtime mounted through Tsukiro host adapter. Streaming is user-confirmed; inspect version metadata and continue host regression checks.';
       if(event.type==='runtime.error')status.textContent='Runtime reported an error · '+event.data.message;
       if(event.type==='playback.progress')log('PROGRESS · '+Math.floor(event.data.position)+' / '+Math.floor(event.data.duration));
-      else log(event.type+' · '+JSON.stringify(event.data||{}));
+      else log(event.type+' · '+JSON.stringify({media:event.media||null,data:event.data||{}}));
     },
     onNavigate:function(data,route){
       var nextEpisode=Number(data.targetEpisode);
@@ -110,6 +110,7 @@ fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json',{cache:'no-store',credenti
   window.tsukiroYozoraHost=host;
   var runtimeInfo=host.getRuntimeInfo();
   renderRuntimeVersion(runtimeInfo);
+  log('HOST CONTEXT · '+JSON.stringify({media:host.context.media,episodeCount:host.route.episodeCount}));
   log('HOST MOUNTED · '+JSON.stringify(runtimeInfo));
 })
 .catch(fail);
