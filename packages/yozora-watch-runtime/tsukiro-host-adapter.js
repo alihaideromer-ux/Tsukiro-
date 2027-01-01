@@ -154,6 +154,24 @@ function mount(options){
     var items=readProgress(storage).filter(function(item){return !item||item.key!==key;});
     writeProgress(storage,items);
   }
+  function prepareResumeForTitle(title){
+    var selectedTitle=text(title||displayTitle||route.title).trim();
+    if(!selectedTitle)return 0;
+    displayTitle=selectedTitle;
+    key=progressKey(route,displayTitle);
+    var entry=findProgress(storage,key);
+    resumeAt=entry&&Number(entry.position)>5?Number(entry.position):0;
+    resumeRestored=resumeAt<=0;
+    context=buildContext(route,entry);
+    context.media.title=displayTitle;
+    if(runtime&&typeof runtime.updateContext==='function'){
+      var previousAutoSearch,hadAutoSearch=!!(runtime.options&&Object.prototype.hasOwnProperty.call(runtime.options,'autoSearch'));
+      if(runtime.options){previousAutoSearch=runtime.options.autoSearch;runtime.options.autoSearch=false;}
+      try{runtime.updateContext(context);}
+      finally{if(runtime.options){if(hadAutoSearch)runtime.options.autoSearch=previousAutoSearch;else delete runtime.options.autoSearch;}}
+    }
+    return resumeAt;
+  }
   function persist(position,duration){
     position=Number(position)||0;duration=Number(duration)||0;
     if(destroyed||resumeAt>0&&!resumeRestored||!duration||!isFinite(duration)||position<1)return false;
@@ -277,6 +295,7 @@ function mount(options){
       route:route,
       getContext:function(){return context;},
       getProgressKey:function(){return key;},
+      prepareResumeForTitle:prepareResumeForTitle,
       destroy:function(){if(destroyed)return;destroyed=true;navigationSequence++;if(runtime&&typeof runtime.destroy==='function')runtime.destroy();runtime=null;releaseTarget();},
       getRuntimeInfo:function(){return runtime&&runtime.getRuntimeInfo?runtime.getRuntimeInfo():null;}
     };
