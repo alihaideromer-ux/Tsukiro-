@@ -54,7 +54,7 @@ The host must not choose providers, provider order, resolver URLs, individual so
 3. **Progress adapter:** implemented translation of Runtime progress/ended events into the current localStorage record format; retains the resume-restoration guard, 92% completion removal, and 20-record cap. Runtime 0.1.1 PR #46 adds the normalized playback.resume-applied event required to release the resume guard.
 4. **Navigation adapter:** translate normalized next/previous requests into validated same-series episode route updates. Do not guess cross-season episode counts; if host catalogue data cannot establish the target, report navigation unavailable.
 5. **Bootstrap:** pin the staging bootstrap SHA-384 in the candidate host configuration, load it once, mount Runtime 0.1.0 through the staging channel, and surface loader/runtime errors.
-6. **Candidate fixture:** add a separate examples/watch-runtime-host-adapter-fixture.html using the same route/context/progress adapter without replacing the live page.
+6. **Candidate fixture:** added examples/watch-runtime-host-adapter-fixture.html using the same route/context/progress adapter without replacing the live page. It requires staging Loader 1.1.0 and uses same-origin integrity metadata for diagnostic testing only.
 7. **Tests:** added Node-compatible tests for route parsing, stable identities, resume restoration gating, progress persistence, completion cleanup, navigation event dispatch and teardown. CI wiring added for Node 13.14.0 and Node 22.
 8. **Acceptance:** verify in a browser: loader/version panel; title discovery; title match; Sub/Dub; provider resolution; playback; alternate provider; quality/audio/subtitles/speed; resume; progress persistence; completion removal; episode navigation; refresh/re-entry; failure/offline handling; no duplicate mount/listeners.
 9. **Cutover proposal:** only after fixture acceptance, prepare a minimal watch.html shell that loads the adapter. Keep the current page available on a rollback branch/commit until a separately reviewed PR is ready.
@@ -107,3 +107,8 @@ The host audit found that Runtime 0.1.0 requires workerBase at mount time. The c
 ## Initial adapter implementation — 2027-01-01
 
 Added the isolated host adapter and focused tests without editing watch.html or yozora-config.js. The adapter parses the existing route parameters, derives stable media identities, reads the existing Continue Watching key/schema, supplies only host context to the Runtime loader, handles normalized progress/resume/ended events, and dispatches episode-navigation requests back to the host. The adapter requires a pinned SHA-384 loader configuration and intentionally does not accept workerBase or proxyBase from Tsukiro. Live mounting remains blocked until Yozora PR #46 passes CI, Runtime 0.1.1 is published to staging, and the host config is pinned to that release.
+
+
+## Candidate host fixture — 2027-01-01
+
+Added examples/watch-runtime-host-adapter-fixture.html. It loads the isolated adapter, fetches the staging loader integrity metadata, and attempts a mount through the staging channel without passing workerBase or proxyBase from Tsukiro. It uses the existing route parameter names and exercises normalized host events. The fixture is intentionally diagnostic: same-origin integrity metadata is not a production trust anchor, and the live watch.html remains unchanged. The fixture cannot mount successfully against the currently deployed Runtime 0.1.0 / Loader 1.0.0; it requires the Runtime 0.1.1 / Loader 1.1.0 release from Yozora PR #46 to be published to staging.
