@@ -89,7 +89,7 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   mounted.onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:1}});
   assert.strictEqual(h.dispatched.length,1,'sequential navigation may proceed without an episode-count upper bound');
   mounted.onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:0}});
-  assert.strictEqual(h.dispatched.length,0,'invalid directions must be rejected');
+  assert.strictEqual(h.dispatched.length,1,'invalid directions must be rejected');
   var navigationCalls=[];
   var bounded=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:makeStorage(),search:'?title=Frieren&season=1&episode=2&episodeCount=28&tmdbId=100',onNavigate:function(data,route){navigationCalls.push({data:data,route:route});}});
   h.getMountOptions().onEvent({eventVersion:1,type:'discovery.selected',media:{seriesId:'tmdb-100',episodeId:'tmdb-100_s1_e2'},data:{title:'Frieren: Beyond Journey’s End'}});
@@ -97,10 +97,10 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{seriesId:'tmdb-100',episodeId:'tmdb-100_s1_e2'},data:{direction:1,fromEpisodeId:'title-unknown-anime_s1_e1',episode:1}});
   assert.strictEqual(navigationCalls.length,0,'navigation from a stale Runtime episode context must be rejected');
   h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{seriesId:'tmdb-100',episodeId:'tmdb-100_s1_e2'},data:{direction:1,fromEpisodeId:'tmdb-100_s1_e2',episode:2}});
-  assert.strictEqual(h.dispatched.length,1);
-  assert.strictEqual(h.dispatched[0].type,'tsukiro:episode-navigation-requested');
-  assert.strictEqual(h.dispatched[0].detail.direction,1);
-  assert.strictEqual(h.dispatched[0].detail.targetEpisode,3);
+  assert.strictEqual(h.dispatched.length,2);
+  assert.strictEqual(h.dispatched[1].type,'tsukiro:episode-navigation-requested');
+  assert.strictEqual(h.dispatched[1].detail.direction,1);
+  assert.strictEqual(h.dispatched[1].detail.targetEpisode,3);
   assert.strictEqual(navigationCalls.length,1,'valid navigation must reach the host route callback');
   assert.strictEqual(navigationCalls[0].data.targetEpisode,3);
   assert.strictEqual(navigationCalls[0].data.seriesId,'tmdb-100','navigation must retain the host catalogue series identity');
