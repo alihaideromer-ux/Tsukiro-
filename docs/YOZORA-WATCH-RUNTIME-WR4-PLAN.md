@@ -1,6 +1,6 @@
 # WR-4 Implementation Plan — Tsukiro Host Adapter
 
-**Status:** Host audit, isolated adapter and version panel implemented; Yozora Runtime 0.1.1 / Loader 1.1.0 published to staging; user confirmed fixture streaming, version-panel visibility and Sub/Dub; catalogue identity drift fix and stale-navigation regression coverage added; CI and browser confirmation for latest changes pending; remaining interactive regression and watch-page cutover remain gated  
+**Status:** Host audit, isolated adapter and version panel implemented; Yozora Runtime 0.1.1 / Loader 1.1.0 published to staging; user confirmed fixture streaming, version-panel visibility and Sub/Dub; catalogue identity drift fix and stale-navigation regression coverage added; CI passed on Node 13.14.0 and Node 22 in run 53073545240; browser confirmation pending; remaining interactive regression and watch-page cutover remain gated  
 **Date:** 2027-01-01  
 **Branch:** feat/yozora-watch-runtime-host-adapter-v1  
 **Base:** yozora-watch-runtime-architecture-v1  
@@ -152,3 +152,8 @@ Fresh CI for the episode-navigation handoff fix completed successfully in run [5
 ## Catalogue identity continuity — 2027-01-01
 
 A real navigation event log showed that `discovery.selected` changed `route.title` from the original host route title to the provider-discovered title, while the mounted Runtime retained the original `context.media.episodeId`. Navigation then combined the Runtime's original `fromEpisodeId` with a newly derived host `seriesId`, producing inconsistent identity. The adapter now keeps catalogue route identity immutable and stores the provider-discovered title separately for Continue Watching display/key behavior. Navigation also rejects a supplied `fromEpisodeId` that does not match the active host episode. The fixture now logs both Runtime event media identity and the host's mounted media/episode-count context, making future identity mismatches visible. Regression tests cover discovery followed by Next, preservation of the catalogue series identity, and rejection of stale episode context. This is an adapter-side integration correction; it does not fabricate missing catalogue metadata or assume an episode count. Latest CI and browser confirmation remain pending. No active watch-page migration, merge, production routing, stable promotion or Android/Lab changes are included.
+
+
+## Catalogue identity continuity CI result — 2027-01-01
+
+The identity-continuity regression suite passed in GitHub Actions run [53073545240](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53073545240). All five jobs passed: host adapter on Node 13.14.0 and Node 22, playback engine on both versions, and proxy-worker tests. Cloudflare Pages successfully deployed the latest branch commit `3147dee549f2be527ffe399dffd42f25d45a0fdd` at https://fff17e8a.tsukiro-pr-preview.pages.dev. The new browser event log exposes both Runtime `event.media` and the host's mounted media identity/episode count. Interactive confirmation of discovery → Next/Previous on this latest preview remains pending.
