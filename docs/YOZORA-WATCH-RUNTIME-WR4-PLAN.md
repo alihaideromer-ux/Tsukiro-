@@ -161,7 +161,7 @@ The identity-continuity regression suite passed in GitHub Actions run [530735452
 
 ## Latest staging acceptance update — 2027-01-01
 
-- The latest Tsukiro fixture preview is `https://be2f2d7c.tsukiro-pr-preview.pages.dev/examples/watch-runtime-host-adapter-fixture.html`, built from head `04118c88b3f877cb4a298c07010fddd3fbd0ea32`.
+- The latest Tsukiro fixture preview is `https://0a5d037e.tsukiro-pr-preview.pages.dev/examples/watch-runtime-host-adapter-fixture.html`, built from head `04118c88b3f877cb4a298c07010fddd3fbd0ea32`.
 - User-confirmed on this latest preview: the version panel reports the latest staging Runtime; episode navigation works normally. Earlier streaming playback and Sub/Dub selection in this fixture were also user-confirmed. Do not treat this as acceptance of the remaining resume/progress or full control/error matrix.
 - Latest CI run [53120460497](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53120460497) passed all five jobs: host adapter on Node 13.14.0 and Node 22, playback engine on both versions, and proxy-worker tests.
 - Automated tests cover resume gating until resume-applied/resume-failed, progress persistence, stale-episode event rejection, completion cleanup, host navigation handoff, selected discovery identity reuse, direct episode resolution, and teardown/duplicate-mount behavior.
