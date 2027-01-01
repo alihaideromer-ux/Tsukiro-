@@ -11,6 +11,9 @@ function positive(value,fallback){
 function slug(value){
   return text(value).toLowerCase().replace(/[^a-z0-9]+/g,'-')||'unknown-title';
 }
+function normalizeTitle(value){
+  return text(value).toLowerCase().replace(/[^a-z0-9]+/g,'');
+}
 function parseRoute(search){
   var params=new URLSearchParams(search==null?(root.location&&root.location.search||''):search);
   var title=text(params.get('title')||'Unknown anime').trim();
@@ -201,18 +204,36 @@ function mount(options){
           resumeRestored=resumeAt<=0;
           context=buildContext(route,nextEntry);
           context.media.title=displayTitle;
-          if(runtime&&typeof runtime.updateContext==='function')runtime.updateContext(context);
+          // Runtime.updateContext() rebuilds the player/stream and normally auto-searches
+          // through WatchUI. The adapter owns restoration, so suppress that implicit
+          // search for this synchronous rebuild and perform exactly one awaited search
+          // below. Two concurrent searches can race and leave the new episode unresolved.
+          var autoSearchSetting;
+          var hasAutoSearchSetting=!!(runtime&&runtime.options&&Object.prototype.hasOwnProperty.call(runtime.options,'autoSearch'));
+          if(runtime&&runtime.options) {
+            autoSearchSetting=runtime.options.autoSearch;
+            runtime.options.autoSearch=false;
+          }
+          try {
+            if(runtime&&typeof runtime.updateContext==='function')runtime.updateContext(context);
+          } finally {
+            if(runtime&&runtime.options) {
+              if(hasAutoSearchSetting)runtime.options.autoSearch=autoSearchSetting;
+              else delete runtime.options.autoSearch;
+            }
+          }
           var navigation={available:true,direction:direction,season:route.season,episode:route.episode,
             targetEpisode:route.episode,episodeCount:route.episodeCount,seriesId:context.media.seriesId,
             episodeId:context.media.episodeId,context:context};
           if(typeof root.CustomEvent==='function'&&root.dispatchEvent)root.dispatchEvent(new root.CustomEvent('tsukiro:episode-navigation-applied',{detail:navigation}));
           var restoreSelection=Promise.resolve();
           if(runtime&&displayTitle&&typeof runtime.search==='function'&&typeof runtime.getDiscoveryResults==='function'){
-            restoreSelection=runtime.search(displayTitle).then(function(){
+            restoreSelection=runtime.search(displayTitle).then(function(searchResult){
               if(destroyed||sequence!==navigationSequence)return null;
-              var results=runtime.getDiscoveryResults()||[],wanted=displayTitle.toLowerCase().trim(),match=-1;
-              for(var i=0;i<results.length;i++)if(text(results[i].title).toLowerCase().trim()===wanted){match=Number(results[i].index);break;}
-              if(match<0)throw new Error('Yozora could not restore the previously selected title for the next episode.');
+              var results=searchResult&&Array.isArray(searchResult.results)?searchResult.results:(runtime.getDiscoveryResults()||[]);
+              var wanted=normalizeTitle(displayTitle),match=-1;
+              for(var i=0;i<results.length;i++)if(normalizeTitle(results[i].title)===wanted){match=Number(results[i].index);break;}
+              if(match<0)throw new Error('Yozora found no exact match for the previously selected title on episode '+route.episode+'. Search returned '+results.length+' result(s).');
               runtime.selectResult(match);
               return typeof runtime.resolve==='function'?runtime.resolve():null;
             });
