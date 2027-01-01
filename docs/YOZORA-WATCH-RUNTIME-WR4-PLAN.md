@@ -212,3 +212,41 @@ The next manual acceptance sequence in Vivo Browser is:
 5. Exercise offline/upstream failure and recovery; verify errors are visible and no stale player state remains.
 
 Record each result independently. Existing acceptance for streaming, Sub/Dub, episode navigation, and resume during episode navigation remains unchanged. Refresh/re-entry persistence remains an integration issue to investigate and fix if the Vivo Browser test reproduces it. The fixture's bounded test resolver still does not prove live Tsukiro catalogue resolver integration. PR #18 remains draft/open/unmerged; no watch.html cutover, merge, stable promotion, production routing, HLS Proxy changes, Lab changes, or Android changes are authorized.
+
+
+## Fixture scope clarification — 2027-01-01
+
+This section supersedes earlier wording in this plan that treated refresh/re-entry persistence as a failing acceptance test of the isolated fixture.
+
+### What this fixture is
+
+`examples/watch-runtime-host-adapter-fixture.html` is an isolated host-adapter contract/integration harness. It validates that Tsukiro can construct host context, load and mount the staging Yozora Runtime, exchange normalized playback and navigation events, and exercise the adapter lifecycle. It uses a bounded test episode resolver and its own preview-origin browser storage. It is not the production Tsukiro Watch Page and does not reproduce the full catalogue, routing, persistence, or navigation environment.
+
+### Acceptance boundary
+
+The following remain valid fixture-level acceptance checks:
+- Staging Runtime mount and version/channel reporting.
+- Playback, Sub/Dub, and episode navigation.
+- Resume behavior during episode navigation.
+- Host event flow and adapter lifecycle, including teardown and duplicate-mount protection.
+- Provider fallback, quality/audio/subtitle/speed controls, and visible offline/upstream error handling where exposed by the fixture.
+
+The user has confirmed staging/version-panel visibility, streaming playback, Sub/Dub, episode navigation, and resume during episode navigation. Vivo Browser is the active manual-test environment for any remaining fixture-level checks. Chrome's `ERR_QUIC_PROTOCOL_ERROR` remains a separate browser/network compatibility issue and does not invalidate Vivo Browser acceptance.
+
+### Deferred to a real Watch Page integration
+
+The following are not established by this isolated fixture and must be tested against a dedicated integration using the actual Tsukiro Watch Page and its real catalogue/navigation/persistence ownership:
+- Refresh and re-entry route reconstruction.
+- Durable Continue Watching restoration and progress across a fresh page session.
+- Real catalogue series/episode identity and live catalogue resolver integration.
+- Completion behavior as represented in the actual Watch Page's Continue Watching experience.
+
+Accordingly, refresh/re-entry is **not applicable / not established by the isolated fixture**, rather than a confirmed fixture defect or a passed acceptance gate. Do not change the fixture merely to imitate the full Watch Page. Create a dedicated real Watch Page integration test when that host integration is in scope, and validate route reconstruction, identity, storage round-trip, resume restoration, and completion there.
+
+### Storage and Lab boundary
+
+The fact that the Lab supplies or helps discover a playback source does not mean the Lab's browser storage or investigation session is shared with the Tsukiro Watch Page. The Lab is a diagnostics/investigation workspace, not the production Watch Runtime or the owner of Tsukiro Continue Watching state. Do not add a Lab storage dependency to the Runtime or treat source handoff as proof of session handoff.
+
+### Current stop boundary
+
+This clarification changes test classification only. It does not claim that a real Watch Page integration has been implemented or accepted. The bounded fixture resolver still does not prove live catalogue integration. `watch.html` and `yozora-config.js` remain unchanged. PR #18 remains draft/open/unmerged. No merge, stable promotion, production routing, HLS Proxy change, Lab change, or Android change is included or authorized.
