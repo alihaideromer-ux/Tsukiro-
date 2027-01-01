@@ -53,6 +53,7 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
 assert.ok(fixture.indexOf("DEFAULT_FIXTURE_TITLE='Frieren: Beyond Journey")>=0,'fixture must define a stable default test title');
 assert.ok(fixture.indexOf('history.replaceState')>=0,'fixture must keep its canonical title/episode route in the URL for reloads');
 assert.ok(fixture.indexOf('persistFixtureRoute(route)')>=0,'episode navigation must persist the updated fixture route');
+assert.ok(fixture.indexOf("fixtureEntryParams.get('source')==='title-page'")>=0,'episode route persistence must retain title-page auto-start mode for refresh');
 assert.ok(fixture.indexOf("fixtureEntryParams.get('source')!=='title-page'")>=0,'automatic playback must be limited to title-page fixture handoffs');
 assert.ok(fixture.indexOf('runtime.search(title)')>=0,'title-page handoff must automatically search the handed-off title');
 assert.ok(fixture.indexOf('runtime.selectResult(match)')>=0,'title-page handoff must automatically select an exact title match');
