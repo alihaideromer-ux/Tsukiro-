@@ -80,9 +80,20 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   assert.strictEqual(storage.read().length,0,'completed episodes must be removed from Continue Watching');
 
   mounted.onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:1}});
+  assert.strictEqual(h.dispatched.length,0,'navigation must not guess when episode count is unknown');
+  mounted.onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:0}});
+  assert.strictEqual(h.dispatched.length,0,'invalid directions must be rejected');
+  var bounded=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:makeStorage(),search:'?title=Frieren&season=1&episode=2&episodeCount=28&tmdbId=100'});
+  h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:1}});
   assert.strictEqual(h.dispatched.length,1);
   assert.strictEqual(h.dispatched[0].type,'tsukiro:episode-navigation-requested');
   assert.strictEqual(h.dispatched[0].detail.direction,1);
+  assert.strictEqual(h.dispatched[0].detail.targetEpisode,3);
+  h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:-1}});
+  assert.strictEqual(h.dispatched.length,2);
+  h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:1}});
+  assert.strictEqual(h.dispatched.length,2,'out-of-range navigation must not be dispatched');
+  bounded.destroy();
   assert.strictEqual(host.getRuntimeInfo().runtimeVersion,'0.1.1');
   host.destroy();
   host.destroy();
