@@ -448,7 +448,7 @@ function thumb(th,u){
   im.onload=()=>{im.classList.add("on");setTimeout(done,600)};im.onerror=()=>{im.remove();done()};
   th.append(im);im.src=u;
 }
-function watchUrl(it,n,name,total){const q=new URLSearchParams({title:it.title||"Anime",episode:String(n||1),name:String(name||("Episode "+(n||1)))});if(it.id&&it.id[0]==="a")q.set("anilistId",it.id.slice(1));if(Number(it.malId)>0)q.set("malId",String(it.malId));if(it.tm&&it.tm.id)q.set("tmdbId",String(it.tm.id));if(it.tm&&it.tm.type)q.set("tmdbType",it.tm.type);if(Number.isFinite(Number(total))&&Number(total)>0)q.set("episodeCount",String(Math.floor(Number(total))));const hero=String(it.hero||"").match(/url\([\"']?(https?:[^\"')]+)[\"']?\)/);if(hero)q.set("poster",hero[1]);return "watch.html?"+q.toString()}
+function watchUrl(it,n,name,total){const q=new URLSearchParams({title:it.title||"Anime",episode:String(n||1),name:String(name||("Episode "+(n||1)))});if(it.id&&it.id[0]==="a")q.set("anilistId",it.id.slice(1));if(Number(it.malId)>0)q.set("malId",String(it.malId));if(it.tm&&it.tm.id&&it.tm.type==="tv")q.set("tmdbId",String(it.tm.id));if(it.tm&&it.tm.type)q.set("tmdbType",it.tm.type);if(Number.isFinite(Number(total))&&Number(total)>0)q.set("episodeCount",String(Math.floor(Number(total))));const hero=String(it.hero||"").match(/url\([\"']?(https?:[^\"')]+)[\"']?\)/);if(hero)q.set("poster",hero[1]);return "watch.html?"+q.toString()}
 async function episodes(it){
   const box=$("#p1");box.innerHTML='<p class="note">Loading episodes…</p>';
   let list=[];
