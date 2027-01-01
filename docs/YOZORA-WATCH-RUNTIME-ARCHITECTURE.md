@@ -209,3 +209,8 @@ The architecture is successful when all of the following are demonstrated:
 
 The corresponding Engine-side contract and implementation roadmap live in Yozora Playback Engine:
 `docs/YOZORA_WATCH_RUNTIME_CONTRACT.md`.
+
+
+## Catalogue identity continuity
+
+Provider discovery can refine the displayed title, but it must not rewrite Tsukiro's canonical route title, series identity, or episode identity. The adapter maintains the discovery display title separately from the host route identity. Navigation requests are accepted only when their `fromEpisodeId` matches the active host context. Episode bounds remain catalogue-owned metadata; neither Runtime nor adapter may guess them.
