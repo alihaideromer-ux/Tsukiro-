@@ -86,6 +86,7 @@ function persistFixtureRoute(route){
   if(route.episodeName)params.set('name',String(route.episodeName));
   if(route.poster)params.set('poster',String(route.poster));
   if(route.mode==='dub')params.set('mode','dub');
+  if(fixtureEntryParams.get('source')==='title-page')params.set('source','title-page');
   var search='?'+params.toString();
   if(window.history&&typeof window.history.replaceState==='function'){
     window.history.replaceState({fixture:true},'',location.pathname+search+location.hash);
