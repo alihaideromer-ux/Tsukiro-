@@ -50,7 +50,7 @@ button.secondary{border:1px solid var(--line);background:#19191e;color:#fff;bord
 <div class="row"><button class="action" id="sub">Find Sub</button><button class="secondary" id="dub">Find Dub</button><button class="secondary" id="retry">Retry lookup</button><button class="secondary" id="alternate">Next provider</button></div>
 <div class="status" id="status" role="status">Starting player…</div>
 <div class="source-list" id="sources"></div>
-<div class="note" id="matchNote">Playback order: MegaPlay → Xanime → AnimeParadise.</div><div class="note" id="discoveryNote">Title discovery: Xanime, AnimeParadise, Kitsu and AniList are searched in parallel. This does not determine playback order.</div>
+<div class="note" id="matchNote">Playback order: MegaPlay → Xanime → AnimeDunya → AnimeGG → AniZone → AnimeParadise.</div><div class="note" id="discoveryNote">Title discovery: Xanime, AnimeGG, AniZone, AnimeParadise, Kitsu and AniList are searched in parallel. This does not determine playback order.</div>
 </section>
 <section class="panel">
 <h2>Choose a title match</h2>
@@ -111,7 +111,7 @@ if(dependencyResults[0]!==true){var artError=dependencyResults[0];status('ArtPla
 if(dependencyResults[1]===true){log('hls.js loaded.');}else{log('hls.js unavailable · native HLS fallback will be used · '+dependencyResults[1].message);}
 // Unified local Yozora runtime · engine source lives in this repository.
 var sdkBase='';
-try{await loadDependency('packages/yozora-playback/src/core/hls-engine.js','Yozora HLS core');await loadDependency('packages/yozora-playback/src/yozora-playback.js','Yozora Playback SDK');await loadDependency('packages/yozora-playback/src/provider-health.js','Yozora Provider Health');await loadDependency('packages/yozora-playback/src/yozora-stream.js','Yozora Stream Orchestrator');}catch(error){status('Unified playback package failed to load · '+error.message,'bad');log(error.message);return;}
+try{await loadDependency('packages/yozora-playback/src/core/hls-engine.js','Yozora HLS core');await loadDependency('packages/yozora-playback/src/yozora-playback.js','Yozora Playback SDK');await loadDependency('packages/yozora-playback/src/provider-health.js','Yozora Provider Health');await loadDependency('packages/yozora-playback/src/provider-capabilities.js','Yozora Provider Capabilities');await loadDependency('packages/yozora-playback/src/source-health.js','Yozora Source Health');await loadDependency('packages/yozora-playback/src/yozora-stream.js','Yozora Stream Orchestrator');}catch(error){status('Unified playback package failed to load · '+error.message,'bad');log(error.message);return;}
 var WORKER=window.TSUKIRO_YOZORA_CONFIG.worker.baseUrl;
 var PROXY_BASE=WORKER+(window.TSUKIRO_YOZORA_CONFIG.worker.proxyPath||'/proxy/stream');
 var params=new URLSearchParams(location.search);
