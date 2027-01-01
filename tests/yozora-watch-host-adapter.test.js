@@ -55,8 +55,11 @@ assert.ok(fixture.indexOf('history.replaceState')>=0,'fixture must keep its cano
 assert.ok(fixture.indexOf('persistFixtureRoute(route)')>=0,'episode navigation must persist the updated fixture route');
 assert.ok(fixture.indexOf("fixtureEntryParams.get('source')==='title-page'")>=0,'episode route persistence must retain title-page auto-start mode for refresh');
 assert.ok(fixture.indexOf("fixtureEntryParams.get('source')!=='title-page'")>=0,'automatic playback must be limited to title-page fixture handoffs');
-assert.ok(fixture.indexOf('runtime.search(title)')>=0,'title-page handoff must automatically search the handed-off title');
-assert.ok(fixture.indexOf('runtime.selectResult(match)')>=0,'title-page handoff must automatically select an exact title match');
+assert.ok(fixture.indexOf('runtime.search(title,{autoSelect:true,waitForAll:true})')>=0,'fixture handoff must use Runtime confidence selection and wait for complete discovery rather than stopping at the first partial result');
+assert.ok(fixture.indexOf('function fixtureTitleAliases(item)')>=0,'fixture must recognize English, romaji, native and alternate title aliases');
+assert.ok(fixture.indexOf('function sameFixtureIdentity(candidate,item)')>=0,'fixture must map Runtime selection to the visible result by AniList/MAL/provider identity');
+assert.ok(fixture.indexOf('runtime.selectResult(selectableIndex)')>=0,'fixture must apply the Runtime-selected identity using its selectable result index');
+assert.ok(fixture.indexOf('Runtime did not return a confident selectable identity')>=0,'fixture must distinguish low-confidence discovery from a missing title');
 assert.ok(fixture.indexOf('runtime.resolve()')>=0,'title-page handoff must automatically resolve the selected episode');
 assert.ok(fixture.indexOf("manifestUrl:DISTRIBUTION+'/channels/staging.json'")>=0,'fixture must follow the active staging channel pointer instead of pinning a Runtime release URL');
 assert.ok(fixture.indexOf("fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json'")>=0,'fixture must fetch the active staging loader integrity metadata before mounting');
