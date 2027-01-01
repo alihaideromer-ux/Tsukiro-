@@ -1,6 +1,6 @@
 # WR-4 Implementation Plan — Tsukiro Host Adapter
 
-**Status:** Isolated host adapter and staging fixture implemented; user-confirmed staging connection, Runtime version panel, streaming playback, Sub/Dub, episode navigation, resume during episode navigation, and provider fallback; remaining fixture-level browser check is offline/upstream error recovery; refresh/re-entry and real catalogue integration are deferred to a real Watch Page integration; live Watch Page cutover remains gated  
+**Status:** Isolated host adapter and staging fixture implemented; user-confirmed staging connection, Runtime version panel, streaming playback, Sub/Dub, episode navigation, resume during episode navigation, provider fallback, and player controls; fixture now canonicalizes its default test title and episode route for reload reconstruction; manual reload/resume and offline/upstream recovery checks remain; real Watch Page integration and live cutover remain separate and gated  
 **Date:** 2027-01-01  
 **Branch:** feat/yozora-watch-runtime-host-adapter-v1  
 **Base:** yozora-watch-runtime-architecture-v1  
@@ -265,3 +265,16 @@ The user has now confirmed that provider fallback is working in the staging fixt
 ## Player-controls acceptance — 2027-01-01
 
 The user has confirmed that the staging fixture's quality selection, audio switching, subtitle switching, and playback-speed controls all work. Mark the player-controls browser check accepted. Together with the previously confirmed streaming, Sub/Dub, episode navigation, resume during episode navigation, and provider fallback, the primary playback and control path is accepted in the fixture. The only remaining fixture-level manual acceptance item is offline/upstream error handling and recovery, including confirming that failures are visible and do not leave stale player state. Refresh/re-entry, durable Continue Watching round-trip, completion in the actual Watch Page, and live catalogue resolver integration remain deferred to a real Watch Page integration. No merge, stable promotion, production routing, watch.html cutover, HLS Proxy, Lab, or Android changes are authorized.
+
+
+## Fixture default-title and reload reconstruction — 2027-01-01
+
+The user approved a bounded fixture enhancement after observing that reconnecting and refreshing the page restarted the fixture session. The fixture already had a fallback title (Frieren: Beyond Journey's End), but it previously supplied that fallback only to the adapter and did not canonicalize it into the browser URL. Episode navigation also updated the mounted Runtime context without updating the fixture URL.
+
+The fixture now:
+- Canonicalizes the default Frieren title, season, episode, episode count, AniList ID and MAL ID into the URL when opened without a title parameter.
+- Rewrites the fixture URL with the current title/episode route after successful episode navigation, preserving known identity, episode name, poster and Sub/Dub mode.
+- Uses the URL as the reload reconstruction source, so refreshing the same fixture page re-enters the same test title and episode; the adapter can then read its existing preview-origin Continue Watching record and pass the saved position into Runtime mount.
+- Adds automated coverage for progress persistence followed by a fresh adapter mount on the same title/episode route, plus fixture checks for default-title and URL-route persistence wiring.
+
+This is a fixture-only reload probe. It does not claim user/browser acceptance until the updated preview is manually tested in Vivo Browser, and it does not establish the real Watch Page's routing, catalogue resolver, or Continue Watching integration. The fixture still uses its bounded test episode resolver and preview-origin storage. No changes to `watch.html`, `yozora-config.js`, production routing/runtime, HLS Proxy, Lab, or Android are included. PR #18 remains draft/open/unmerged; no merge, stable promotion or production release is authorized.
