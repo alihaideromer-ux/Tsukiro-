@@ -2,6 +2,7 @@
 'use strict';
 var STORAGE_KEY='tsukiro_continue_watching_v1';
 var loaderPromise=null;
+var activeTargets=typeof WeakMap==='function'?new WeakMap():null;
 function text(value){return String(value==null?'':value);}
 function positive(value,fallback){
   var number=Number(value);
@@ -132,6 +133,10 @@ function mount(options){
   var config;
   try{config=validateRuntimeConfig(options.runtimeConfig||root.TSUKIRO_YOZORA_CONFIG&&root.TSUKIRO_YOZORA_CONFIG.runtime);}
   catch(error){return Promise.reject(error);}
+  if(activeTargets&&activeTargets.has(target))return Promise.reject(new Error('A Yozora Runtime is already mounted in this Tsukiro host target.'));
+  if(activeTargets)activeTargets.set(target,true);
+  var targetReleased=false;
+  function releaseTarget(){if(!targetReleased){targetReleased=true;if(activeTargets)activeTargets.delete(target);}}
   var storage=storageOrDefault(options.storage);
   var route=parseRoute(options.search);
   var key=progressKey(route);
@@ -185,10 +190,11 @@ function mount(options){
       context:context,
       route:route,
       getProgressKey:function(){return key;},
-      destroy:function(){if(destroyed)return;destroyed=true;if(runtime&&typeof runtime.destroy==='function')runtime.destroy();runtime=null;},
+      destroy:function(){if(destroyed)return;destroyed=true;if(runtime&&typeof runtime.destroy==='function')runtime.destroy();runtime=null;releaseTarget();},
       getRuntimeInfo:function(){return runtime&&runtime.getRuntimeInfo?runtime.getRuntimeInfo():null;}
     };
   }).catch(function(error){
+    releaseTarget();
     if(!destroyed&&target){
       while(target.firstChild)target.removeChild(target.firstChild);
       var message=root.document.createElement('p');
