@@ -847,11 +847,11 @@ function season(k){
 var ANI_SEASONS=[];
 getAniListSeasons().then(function(list){
  if(!Array.isArray(list)||!list.length)throw new Error("AniList returned no season identities");
- ANI_SEASONS=list;
- SN=list.map(function(anime,k){
+ ANI_SEASONS=list.slice(0,S.length);
+ SN=ANI_SEASONS.map(function(anime,k){
   var name=aniTitle(anime),count=Number(anime.episodes)||0;
   S[k][0]=name;
-  return["Season "+(k+1)+" · "+name,count?count+" episodes":"Episode count unavailable",0,1,{id:Number(anime.id)||0,malId:Number(anime.idMal)||0,title:name}];
+  return["Season "+(k+1)+" · "+name,count?count+" episodes":"Episode count unavailable",0,k+1,{id:Number(anime.id)||0,malId:Number(anime.idMal)||0,title:name}];
  });
  var initial=Math.min(Math.max(0,WATCH_SEASON-1),SN.length-1);
  season(initial);
