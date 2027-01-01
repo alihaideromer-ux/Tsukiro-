@@ -1,6 +1,6 @@
 # WR-4 Implementation Plan — Tsukiro Host Adapter
 
-**Status:** Planning and host audit complete; implementation not yet started  
+**Status:** Host audit and WR-4 plan complete; Yozora channel-owned Worker configuration is being implemented in Yozora PR #46; host adapter implementation remains gated on that contract  
 **Date:** 2027-01-01  
 **Branch:** feat/yozora-watch-runtime-host-adapter-v1  
 **Base:** yozora-watch-runtime-architecture-v1  
@@ -45,7 +45,7 @@ The current page therefore still duplicates the responsibilities that WR-2 moved
 
 ### Configuration boundary
 
-The host must not choose providers, provider order, resolver URLs, individual source URLs, vendor script URLs or Runtime asset paths. Runtime channel and release origin are deployment configuration. The Runtime's required Worker/proxy configuration must be supplied through a Yozora-owned, validated configuration contract rather than being reimplemented in watch.html. This is an explicit WR-4/Runtime contract item to resolve before enabling the adapter.
+The host must not choose providers, provider order, resolver URLs, individual source URLs, vendor script URLs or Runtime asset paths. Runtime channel and release origin are deployment configuration. The Runtime's required Worker/proxy configuration must be supplied through a Yozora-owned, validated configuration contract rather than being reimplemented in watch.html. Yozora PR #46 (https://github.com/alihaideromer-ux/Yozora-Playback-Engine/pull/46) implements the channel-owned Worker configuration and allowlist validation. It remains unmerged and untested to completion; WR-4 must not depend on it until CI passes and a compatible Runtime release is published to staging.
 
 ## Implementation sequence
 
@@ -76,7 +76,7 @@ The host must not choose providers, provider order, resolver URLs, individual so
 |---|---|---|
 | Staging loader connection | User confirms loader connects and Runtime mounts | Accepted |
 | Version panel | Runtime/channel/Engine/loader metadata visible | Accepted |
-| Runtime config contract | Worker/proxy configuration supplied without page-owned provider logic | Open |
+| Runtime config contract | Worker/proxy configuration supplied without page-owned provider logic | In progress — Yozora PR #46 |
 | Route/context mapping | Stable IDs and metadata tested against real Tsukiro routes | Pending |
 | Progress compatibility | Existing Continue Watching records round-trip correctly | Pending |
 | Navigation adapter | Host route changes only on valid Runtime request | Pending |
@@ -97,3 +97,8 @@ This branch may implement and test the isolated adapter and fixture. Do not repl
 - yozora-config.js
 - Yozora contract: docs/YOZORA_WATCH_RUNTIME_CONTRACT.md
 - Yozora WR-3 plan: docs/YOZORA_WATCH_RUNTIME_WR3_PLAN.md
+
+
+## Cross-repository dependency — 2027-01-01
+
+The host audit found that Runtime 0.1.0 requires workerBase at mount time. The consumer must not supply this infrastructure setting. Yozora PR #46 adds channel-owned Worker configuration, validates the staging/stable endpoint boundary, and prepares Runtime 0.1.1 / loader 1.1.0. WR-4 adapter implementation will use this contract only after the PR's Node 13.14 and Node 22 CI passes and the compatible staging release is published. Until then, the existing Tsukiro watch page and configuration remain unchanged.
