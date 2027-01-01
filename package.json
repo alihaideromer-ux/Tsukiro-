@@ -6,6 +6,7 @@
     "test:engine": "npm --prefix packages/yozora-playback test",
     "test:proxy": "npm --prefix workers/yozora-proxy test",
     "test:proxy:integration": "npm --prefix workers/yozora-proxy run test:integration",
-    "test": "npm run test:engine && npm run test:proxy"
+    "test": "npm run test:host-adapter && npm run test:engine && npm run test:proxy",
+    "test:host-adapter": "node tests/yozora-watch-host-adapter.test.js"
   }
 }

@@ -1,6 +1,6 @@
 # Yozora Watch Runtime — Tsukiro Integration Architecture
 
-**Status:** Architecture baseline / implementation not started  
+**Status:** WR-0 architecture baseline; Yozora WR-1/WR-2 implemented; WR-3 Runtime 0.1.0 published to staging and user-accepted; WR-4 isolated Tsukiro adapter and candidate fixture implemented; Runtime 0.1.1 channel-config release pending  
 **Date:** 2027-01-01  
 **Branch:** `yozora-watch-runtime-architecture-v1`  
 **Tsukiro base:** `main` at `579506ed095596d55a5a24f307429d8c949ce059`
@@ -35,7 +35,7 @@ The current `main` Watch Page loads Yozora implementation files from Tsukiro-loc
 
 A previous Tsukiro branch, `yozora-sdk-consolidation-pin-v1`, introduced an immutable Git commit pin through `yozora-config.js` and documented the existing SDK boundary. That is useful version-pinning work, but it still exposes separate low-level playback and stream APIs to the Watch Page. It does not provide one runtime that owns the complete watch experience.
 
-The current Yozora SDK exposes separate `YozoraPlayback` and `YozoraStreamOrchestrator` APIs. The Yozora repository does not yet expose the proposed unified `YozoraWatchRuntime.mount(...)` contract.
+The Yozora repository now exposes `YozoraWatchRuntime.mount(...)`, the Runtime-owned watch UI, and a versioned release loader. Runtime `0.1.0` is published to the staging distribution Worker. The user has confirmed that the staging-loader fixture connects and displays the version panel. Real-title discovery, actual playback, and the Tsukiro host adapter remain separate acceptance gates.
 
 ## 3. Target ownership
 
@@ -107,7 +107,7 @@ var watch = await window.YozoraWatchRuntime.mount({
 });
 ```
 
-This is a proposed API shape for contract design; it is not implemented or available in the current SDK.
+This API is implemented in the Yozora Runtime branch and published to staging as Runtime `0.1.0`. The host adapter must still validate the actual Tsukiro context and event mapping before replacing the current watch page.
 
 The host must not pass provider names, provider order, resolver URLs, Worker proxy paths, or provider-specific options. Those belong to Yozora.
 
@@ -174,14 +174,14 @@ A host contract change is allowed only when a feature truly requires new applica
 
 ## 8. Migration sequence
 
-1. **Architecture baseline (this branch):** document ownership, contract, delivery and acceptance criteria.
-2. **Runtime contract prototype:** define the formal schema, event names, lifecycle, error model, compatibility negotiation and manifest format in Yozora.
-3. **Runtime facade:** wrap the existing Stream Orchestrator and Playback SDK behind one runtime API. Do not rewrite working provider or player internals merely to create the facade.
-4. **Runtime UI ownership:** move provider/search/source/player controls and diagnostics from the Tsukiro Watch Page into the Yozora Runtime. Keep Tsukiro progress persistence and app navigation in Tsukiro.
-5. **Host bootstrap:** replace Tsukiro's vendored SDK loading and provider-specific Watch Page logic with the stable bootstrap and context contract.
-6. **Compatibility harness:** test multiple Runtime releases against the same unchanged Tsukiro host fixture.
+1. **Architecture baseline:** documented in this branch.
+2. **Runtime contract:** implemented in Yozora WR-0/WR-1; staging loader and version-panel connection accepted by the user.
+3. **Runtime facade:** implemented in Yozora WR-1.
+4. **Runtime UI ownership:** implemented in Yozora WR-2. The Tsukiro page still contains its old UI and orchestration and has not yet been migrated.
+5. **Host bootstrap (WR-4):** implement a feature-isolated host adapter, then migrate the watch page only after compatibility and staging acceptance.
+6. **Compatibility harness (WR-5):** test multiple Runtime releases against the same unchanged Tsukiro host fixture.
 7. **Staging acceptance:** verify discovery, provider selection, Sub/Dub, playback, failover, quality/audio/subtitles, resume/progress, episode navigation, diagnostics, offline/error states and rollback.
-8. **Stable promotion:** only after acceptance; no production pin or Worker migration as part of this architecture-documentation milestone.
+8. **Stable promotion:** only after all host acceptance gates; requires separate approval.
 
 ## 9. Acceptance criteria
 
@@ -203,9 +203,53 @@ The architecture is successful when all of the following are demonstrated:
 - No Worker route or production Worker change.
 - No migration of Tsukiro progress storage into Yozora.
 - No merge into either default branch.
-- No claim that the Runtime or manifest loader exists yet.
+- No production pin, stable promotion, Worker route change or production deployment without separate approval.
 
 ## Related Yozora contract
 
 The corresponding Engine-side contract and implementation roadmap live in Yozora Playback Engine:
 `docs/YOZORA_WATCH_RUNTIME_CONTRACT.md`.
+
+
+## Catalogue identity continuity
+
+Provider discovery can refine the displayed title, but it must not rewrite Tsukiro's canonical route title, series identity, or episode identity. The adapter maintains the discovery display title separately from the host route identity. Navigation requests are accepted only when their `fromEpisodeId` matches the active host context. Episode bounds remain catalogue-owned metadata; neither Runtime nor adapter may guess them.
+
+
+## Host-owned episode navigation contract — 2027-01-01
+
+Episode navigation is a host capability, not a provider or Lab dependency. The Runtime emits `episode.navigation-requested`; the Tsukiro adapter forwards the request to the host-supplied `resolveEpisode({ direction, route, context })` catalogue resolver. The resolver returns the authoritative destination episode (including season and optional episode count). The adapter validates that the series identity is unchanged, updates its route and Continue Watching key, restores any saved destination position, and calls `runtime.updateContext(nextContext)` before notifying the host. This keeps the mounted page alive and gives Yozora the new canonical episode context.
+
+The isolated fixture uses an explicit bounded catalogue resolver as a test double. A real Tsukiro watch-page integration must provide the resolver from its actual catalogue/episode model; it must not infer counts from provider discovery results or hardcode a series total. Without a resolver, the adapter retains its conservative bounded fallback and does not guess missing metadata.
+
+Acceptance coverage exercises the Runtime navigation request through the adapter, host resolver, and Runtime context update. Browser acceptance against the real Tsukiro catalogue remains a separate gate.
+
+
+## Episode-switch title continuity regression — 2027-01-01
+
+The host adapter initializes its discovery-selection state only from a real catalogue title; the fixture now falls back to its known Frieren test route whenever the URL has no `title` parameter, including URLs containing unrelated query parameters. On episode changes, the adapter carries the selected discovery title into the new Runtime context before restoring and resolving the selected result. If no title has ever been selected, navigation is rejected before `updateContext()` so the currently playing episode is not torn down. Regression tests cover selected-title restoration and the no-title non-destructive failure path.
+
+
+## Episode discovery serialization follow-up — 2027-01-01
+
+Runtime `updateContext()` rebuilds the player/stream and its default lifecycle also starts a Watch UI auto-search. The host adapter separately restores the selected discovery title so it can await the result, select the exact title, and resolve the destination episode. Running both searches concurrently can race and leave the new episode in a loading state. During the synchronous context rebuild, the adapter now temporarily suppresses Runtime auto-search, restores the original setting immediately afterward, then performs exactly one awaited search and resolves the normalized exact-title match. A regression test verifies auto-search suppression/restoration and the single-search handoff. Title comparison normalizes case and punctuation while still requiring an exact normalized title match.
+
+
+## Episode navigation discovery reuse — 2027-01-01
+
+The host adapter first checks the Runtime's current discovery results after an episode context update. The Runtime preserves the previously selected provider identity across same-series episode changes, so the adapter can select that carried result and call `resolve()` directly. It performs title discovery only when the selected result is unavailable. This removes a redundant multi-source catalogue lookup from the common Next/Previous path while preserving a safe fallback. Automated coverage verifies that a previously selected title is reused and no second title search is issued during navigation.
+
+
+## Latest WR-4 staging status — 2027-01-01
+
+The isolated host-adapter fixture is deployed at https://0a5d037e.tsukiro-pr-preview.pages.dev/examples/watch-runtime-host-adapter-fixture.html. The user confirmed that the latest Runtime version is displayed, episode navigation works normally, and resume works during episode navigation; streaming playback and Sub/Dub had been confirmed earlier in the fixture. Tsukiro CI run [53120460497](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53120460497) passed all five jobs on Node 13.14.0/22 plus proxy-worker tests. Continue Watching resume/progress browser round-trip and the broader controls/provider-fallback/error matrix remain pending. The live Watch Page remains unchanged; no merge, production routing, stable promotion or Android changes are included.
+
+
+## Documentation-refresh CI — 2027-01-01
+
+The documentation/status refresh was checked by Unified system tests run [53120974376](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53120974376). All five jobs passed: proxy-worker, host-adapter on Node 13.14.0 and Node 22, and playback-engine on both Node versions.
+
+
+## Additional browser acceptance — 2027-01-01
+
+The user has now confirmed that resume works during episode navigation in the latest staging host-adapter fixture. This closes the episode-navigation resume check. It does not yet verify Continue Watching restoration after refresh/re-entry, durable progress persistence across a fresh session, or completion cleanup.
