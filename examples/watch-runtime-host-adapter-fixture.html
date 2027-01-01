@@ -11,12 +11,19 @@
 .note{color:#a1a1aa;font-size:12px;line-height:1.6;margin:0 0 16px}
 #fixture-status{padding:10px 12px;border:1px solid #333;border-radius:8px;margin:0 0 16px}
 #fixture-status[data-state=error]{border-color:#a44;color:#fca5a5}
+#runtime-version-panel{border:1px solid #3a3a42;border-radius:10px;background:#151518;padding:12px 14px;margin:0 0 16px}
+#runtime-version-panel h2{font-size:13px;margin:0 0 10px;color:#f4f4f5}
+#runtime-version-panel dl{display:grid;grid-template-columns:minmax(130px,1fr) 2fr;gap:6px 14px;margin:0;font-size:12px}
+#runtime-version-panel dt{color:#a1a1aa}#runtime-version-panel dd{margin:0;color:#f4f4f5;overflow-wrap:anywhere}
+#runtime-version-panel[data-state=pending]{color:#a1a1aa}
+@media(max-width:480px){#runtime-version-panel dl{grid-template-columns:1fr;gap:2px}#runtime-version-panel dd{margin-bottom:7px}}
 #fixture-events{border-top:1px solid #29292f;margin-top:18px;padding-top:12px;color:#a1a1aa;font:11px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}
 </style>
 </head>
 <body>
 <p class="note">WR-4 candidate host fixture. This exercises the isolated Tsukiro adapter against the Yozora staging Runtime. It does not replace watch.html. Bootstrap integrity metadata is fetched from the same distribution origin for this diagnostic fixture only; a real host deployment must pin the SHA-384 value in reviewed configuration.</p>
 <p class="note">Yozora Runtime 0.1.1 / Loader 1.1.0 is published to the staging distribution Worker. Streaming through this Tsukiro host-adapter fixture has been user-confirmed. Check the Runtime version panel and continue with the remaining host-integration regression checks. Progress events write to this preview origin's existing Continue Watching storage key.</p>
+<section id="runtime-version-panel" data-state="pending" aria-labelledby="runtime-version-heading"><h2 id="runtime-version-heading">Yozora Runtime version</h2><dl><dt>Status</dt><dd id="runtime-version-status">Waiting for Runtime metadata…</dd></dl></section>
 <p id="fixture-status" role="status" aria-live="polite">Preparing the Yozora host adapter…</p>
 <main id="yozora-watch-root"></main>
 <pre id="fixture-events" aria-label="Runtime event log"></pre>
@@ -28,7 +35,26 @@ var DISTRIBUTION='https://yozora-watch-runtime-staging.alihaideromer.workers.dev
 var status=document.getElementById('fixture-status');
 var events=document.getElementById('fixture-events');
 var target=document.getElementById('yozora-watch-root');
+var versionPanel=document.getElementById('runtime-version-panel');
+var versionStatus=document.getElementById('runtime-version-status');
 var host=null;
+function renderRuntimeVersion(info){
+  if(!info||!info.releaseInfo){versionPanel.setAttribute('data-state','missing');versionStatus.textContent='Runtime mounted, but release metadata was not exposed.';return;}
+  var release=info.releaseInfo;
+  var rows=[
+    ['Runtime version',release.version||info.runtimeVersion||'Unknown'],
+    ['Release channel',release.channel||'Unknown'],
+    ['Loader',release.loaderVersion||'Unknown'],
+    ['Host contract','v'+info.hostContractVersion+' · '+(info.hostContractVersion>=Number(release.hostContract.min)&&info.hostContractVersion<=Number(release.hostContract.max)?'compatible':'incompatible')],
+    ['Engine version',release.engineVersion||'Not reported'],
+    ['Engine compatibility',(release.engineCompatibility&&release.engineCompatibility.min||'?')+' to <'+(release.engineCompatibility&&release.engineCompatibility.maxExclusive||'?')],
+    ['Release status',release.fallbackUsed?'Last-known-good fallback':'Active release']
+  ];
+  var list=versionPanel.querySelector('dl');
+  while(list.firstChild)list.removeChild(list.firstChild);
+  rows.forEach(function(pair){var label=document.createElement('dt');label.textContent=pair[0];var value=document.createElement('dd');value.textContent=pair[1];list.appendChild(label);list.appendChild(value);});
+  versionPanel.setAttribute('data-state','ready');
+}
 function log(message){
   events.textContent=(String(message)+'\n'+events.textContent).slice(0,8000);
 }
@@ -75,7 +101,9 @@ fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json',{cache:'no-store',credenti
   if(!instance)return;
   host=instance;
   window.tsukiroYozoraHost=host;
-  log('HOST MOUNTED · '+JSON.stringify(host.getRuntimeInfo()));
+  var runtimeInfo=host.getRuntimeInfo();
+  renderRuntimeVersion(runtimeInfo);
+  log('HOST MOUNTED · '+JSON.stringify(runtimeInfo));
 })
 .catch(fail);
 window.addEventListener('pagehide',function(){if(host)host.destroy();});
