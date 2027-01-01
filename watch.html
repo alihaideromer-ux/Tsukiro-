@@ -975,6 +975,121 @@ if(video){
 
 stream=new window.YozoraStreamOrchestrator({workerBase:WORKER,episode:episode,mode:mode,resumeAt:resumeAt,sessionKey:'tsukiro_playback_session_v1_'+progressId,sessionTtlMs:6*60*60*1000,restoreSession:true,onState:function(message,kind){status(message,kind);},onLog:function(message){log(message);},onResults:function(items){renderTitleResults(items);},onSelected:function(item){selected=item;title=item.title;progressId=(tmdbId||title.toLowerCase().replace(/[^a-z0-9]+/g,"-"))+"_"+season+"_"+episode;resumeEntry=savedProgress();resumeAt=resumeEntry&&resumeEntry.position>5?Number(resumeEntry.position):0;resumeRestored=resumeAt<=0;stream.resumeAt=resumeAt;log('Continue Watching match · '+progressId+' · '+(resumeAt>0?'saved position '+formatTime(resumeAt):'no saved position found'));$('search').value=item.title;$('sub').disabled=false;$('dub').disabled=false;var identity=item.id?'AniList '+item.id:(item.provider||'Provider')+' title match';$('matchNote').textContent='Title match: '+item.title+' · '+identity+(item.path?' · '+item.path:'');$('discoveryNote').textContent='Title discovery complete · matching sources are separate from playback-provider order.';$('seriesTitle').textContent=title+' · Season '+season+' · Episode '+episode;},onSources:function(sources,detail){timing.sourceAt=Date.now();timingLog(detail.provider+' request → source returned',timing.attemptStarted);log('TIMING · source returned · '+detail.provider);log('Applying resume target · '+formatTime(detail.resumeAt)+' · '+(detail.restored?'saved session':'fresh provider resolution'));player.load(sources,{startTime:detail.resumeAt});$('empty').style.display='none';$('sources').innerHTML=sources.map(function(source,i){var label=detail.provider+' source '+(i+1);try{label=new URL(source.url).hostname;}catch(error){}return '<button type="button" data-source="'+i+'">'+escapeHtml(label)+'</button>';}).join('');$('sources').querySelectorAll('[data-source]').forEach(function(button){button.addEventListener('click',function(){player.load(sources[Number(button.dataset.source)],{startTime:detail.resumeAt});});});$('matchNote').textContent='Now playing: '+detail.provider+' · '+sources.length+' source(s) · '+detail.selected.title;$('discoveryNote').textContent='Playback order: MegaPlay → Xanime → AnimeParadise. The active source above confirms which provider supplied this stream.';log('Active playback provider · '+detail.provider+' · episode '+episode+' · '+sources.length+' source(s).');},onError:function(error){log('Stream orchestration error · '+error.message);}});
 
+
+/* Dawn visible watch controls + TMDB episode metadata */
+var tmdbType=params.get('tmdbType')||'tv';
+var episodeCount=Number(params.get('episodeCount'))||0;
+var tmdbEpisodes=[];
+var TMDB_READ_TOKEN="eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJmMjA2OGRlOWRkYTE4MmQyNzYwMjMxODJjMjhmOTQ1NiIsIm5iZiI6MTc5NDAzNDE4Mi43MjgsInN1YiI6IjZhZWVjYTA2YzIzODlhZjQxMTE0ZTM0MCIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.JaSESSPnuOVKQZjD86Pg44BKsD8Rocbz_Sx0Ec3Ezd0";
+function tmdbRequest(path){
+ return fetch('https://api.themoviedb.org/3/'+path,{headers:{Authorization:'Bearer '+TMDB_READ_TOKEN,Accept:'application/json'}}).then(function(response){
+  if(!response.ok)throw new Error('TMDB HTTP '+response.status);
+  return response.json();
+ });
+}
+function updateWatchEpisode(nextEpisode,nextName){
+ var url=new URL(location.href);
+ url.searchParams.set('episode',String(nextEpisode));
+ url.searchParams.set('name',nextName||('Episode '+nextEpisode));
+ if(episodeCount)url.searchParams.set('episodeCount',String(episodeCount));
+ location.href=url.toString();
+}
+function updateEpisodeNav(){
+ var prev=$('pv'),next=$('nx');
+ if(prev)prev.disabled=episode<=1;
+ if(next)next.disabled=!!(episodeCount&&episode>=episodeCount);
+}
+function renderTmdbEpisodes(items){
+ var list=$('weps');
+ if(!list)return;
+ list.innerHTML='';
+ items.forEach(function(item){
+  var row=document.createElement('button');
+  row.type='button';row.className='ep'+(Number(item.episode_number)===episode?' cur':'');
+  row.setAttribute('data-episode',String(item.episode_number));
+  var thumb=document.createElement('div');thumb.className='th';
+  if(item.still_path){
+   var image=document.createElement('img');
+   image.src='https://image.tmdb.org/t/p/w300'+item.still_path;
+   image.alt='';image.loading='lazy';
+   image.style.cssText='width:100%;height:100%;object-fit:cover;display:block';
+   thumb.appendChild(image);
+  }
+  var number=document.createElement('em');number.textContent=String(item.episode_number);thumb.appendChild(number);
+  var body=document.createElement('div');
+  var heading=document.createElement('h3');heading.textContent=item.name||('Episode '+item.episode_number);
+  var summary=document.createElement('p');summary.textContent=item.overview||'Episode description unavailable.';
+  var date=document.createElement('p');date.textContent=item.air_date||'';
+  body.appendChild(heading);body.appendChild(summary);body.appendChild(date);
+  row.appendChild(thumb);row.appendChild(body);
+  row.addEventListener('click',function(){updateWatchEpisode(Number(item.episode_number),item.name||('Episode '+item.episode_number));});
+  list.appendChild(row);
+ });
+ var current=items.find(function(item){return Number(item.episode_number)===episode;});
+ if(current){
+  episodeName=current.name||episodeName;
+  $('ttl').textContent=episodeName;
+  $('ser').textContent=title;
+  $('episodeTitle').textContent=episodeName;
+  $('seriesTitle').textContent=title+' · Season '+season+' · Episode '+episode;
+  $('wd').textContent=current.air_date||'';
+  var pad=$('watch').querySelector('.pad');
+  var description=$('episodeDescription');
+  if(!description){description=document.createElement('p');description.id='episodeDescription';description.className='desc';var meta=pad&&pad.querySelector('.meta');if(meta)meta.insertAdjacentElement('afterend',description);else if(pad)pad.appendChild(description);}
+  description.textContent=current.overview||'Episode description unavailable.';
+  var titleLayer=player&&player.getPlayer&&player.getPlayer().layers&&player.getPlayer().layers['dawn-title'];
+  var titleText=titleLayer&&titleLayer.querySelector('.d-ttl');
+  if(titleText)titleText.textContent=episodeName+' · '+title;
+ }
+ episodeCount=items.reduce(function(max,item){return Math.max(max,Number(item.episode_number)||0);},0)||episodeCount;
+ renderEpisodeListState();
+ updateEpisodeNav();
+}
+function renderEpisodeListState(){
+ var buttons=$('weps')?$('weps').querySelectorAll('[data-episode]'):[];
+ Array.prototype.forEach.call(buttons,function(button){button.classList.toggle('cur',Number(button.getAttribute('data-episode'))===episode);});
+}
+async function loadTmdbEpisodeMetadata(){
+ try{
+  if(!tmdbId&&tmdbType==='tv'){
+   var search=await tmdbRequest('search/tv?include_adult=false&query='+encodeURIComponent(title));
+   var results=search.results||[];
+   var match=results.find(function(item){return (item.genre_ids||[]).indexOf(16)!==-1;})||results[0];
+   if(match){tmdbId=String(match.id);params.set('tmdbId',tmdbId);}
+  }
+  if(!tmdbId||tmdbType!=='tv'){
+   $('weps').innerHTML='<p class="desc">TMDB episode data is unavailable for this title.</p>';
+   updateEpisodeNav();return;
+  }
+  var data=await tmdbRequest('tv/'+encodeURIComponent(tmdbId)+'/season/'+encodeURIComponent(season));
+  tmdbEpisodes=Array.isArray(data.episodes)?data.episodes:[];
+  if(!tmdbEpisodes.length){$('weps').innerHTML='<p class="desc">No episodes are listed for this season on TMDB.</p>';updateEpisodeNav();return;}
+  if(!params.get('episodeCount'))episodeCount=tmdbEpisodes.reduce(function(max,item){return Math.max(max,Number(item.episode_number)||0);},0);
+  renderTmdbEpisodes(tmdbEpisodes);
+ }catch(error){
+  log('TMDB episode metadata failed · '+error.message);
+  $('weps').innerHTML='<p class="desc">Episode details could not be loaded from TMDB.</p>';
+  updateEpisodeNav();
+ }
+}
+var visibleLanguageButtons=$('lg')?$('lg').querySelectorAll('[data-l]'):[];
+Array.prototype.forEach.call(visibleLanguageButtons,function(button){
+ button.addEventListener('click',function(){
+  var requested=button.getAttribute('data-l')==='Dub'?'dub':'sub';
+  mode=requested;
+  Array.prototype.forEach.call(visibleLanguageButtons,function(other){other.classList.toggle('on',other===button);});
+  if(!selected){status('Title matching is still in progress. Language preference will apply when a title is selected.','');return;}
+  resolve();
+ });
+});
+if($('pv'))$('pv').addEventListener('click',function(){if(episode>1){var previous=episode-1,item=tmdbEpisodes.find(function(x){return Number(x.episode_number)===previous;});updateWatchEpisode(previous,item&&item.name);}});
+if($('nx'))$('nx').addEventListener('click',function(){if(!episodeCount||episode<episodeCount){var following=episode+1,item=tmdbEpisodes.find(function(x){return Number(x.episode_number)===following;});updateWatchEpisode(following,item&&item.name);}});
+if($('sn'))$('sn').textContent='Season '+season;
+if($('ser'))$('ser').textContent=title;
+if($('ttl'))$('ttl').textContent=episodeName;
+updateEpisodeNav();
+loadTmdbEpisodeMetadata();
+
 var originalRequestJson=stream.requestJson;stream.requestJson=function(path,label,timeout){var isMega=String(path||'').indexOf('/provider/megaplay?')===0;var requestStarted=isMega?Date.now():0;if(isMega)log('TIMING · MegaPlay request started');return originalRequestJson.call(this,path,label,timeout).then(function(result){if(isMega)timingLog('MegaPlay request → response',requestStarted);return result;},function(error){if(isMega)timingLog('MegaPlay request → error',requestStarted);throw error;});};
 window.addEventListener("pagehide",saveProgress);
 document.addEventListener("visibilitychange",function(){if(document.hidden)saveProgress();});
