@@ -167,3 +167,8 @@ The identity-continuity regression suite passed in GitHub Actions run [530735452
 - Automated tests cover resume gating until resume-applied/resume-failed, progress persistence, stale-episode event rejection, completion cleanup, host navigation handoff, selected discovery identity reuse, direct episode resolution, and teardown/duplicate-mount behavior.
 - Remaining browser acceptance: confirm the restored Continue Watching position after a refresh/re-entry, progress persistence after playback, and completion cleanup in browser storage; then exercise provider fallback, quality/audio/subtitle/speed controls and offline/error recovery. These require interactive browser playback and must not be marked complete from CI alone.
 - WR-4 remains an isolated candidate adapter/fixture. Live `watch.html` and `yozora-config.js` are unchanged. PR #18 remains draft/open/unmerged; no production routing, stable promotion, Android or Lab changes.
+
+
+## Documentation-refresh CI — 2027-01-01
+
+The documentation/status refresh was checked by Unified system tests run [53120974376](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53120974376). All five jobs passed: proxy-worker, host-adapter on Node 13.14.0 and Node 22, and playback-engine on both Node versions.
