@@ -250,3 +250,8 @@ The fact that the Lab supplies or helps discover a playback source does not mean
 ### Current stop boundary
 
 This clarification changes test classification only. It does not claim that a real Watch Page integration has been implemented or accepted. The bounded fixture resolver still does not prove live catalogue integration. `watch.html` and `yozora-config.js` remain unchanged. PR #18 remains draft/open/unmerged. No merge, stable promotion, production routing, HLS Proxy change, Lab change, or Android change is included or authorized.
+
+
+## Fixture-scope clarification CI result — 2027-01-01
+
+The documentation clarification commit `0dc2348a935d2b16e8325d5154918ffc90e0e370` passed Unified system tests in run [53130430408](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53130430408). All five jobs passed: host adapter on Node 13.14.0 and Node 22, playback engine on both Node versions, and proxy-worker. The host-adapter test command and both playback-engine test commands completed successfully. This verifies the branch's automated regression suite at this commit; it does not constitute interactive browser acceptance of provider fallback, player controls, or offline/upstream recovery.
