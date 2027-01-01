@@ -140,7 +140,7 @@ function mount(options){
   function releaseTarget(){if(!targetReleased){targetReleased=true;if(activeTargets)activeTargets.delete(target);}}
   var storage=storageOrDefault(options.storage);
   var route=parseRoute(options.search);
-  var displayTitle=route.title;
+  var displayTitle=route.title&&route.title!=='Unknown anime'?route.title:'';
   var key=progressKey(route,displayTitle);
   var resumeEntry=findProgress(storage,key);
   var resumeAt=resumeEntry&&Number(resumeEntry.position)>5?Number(resumeEntry.position):0;
@@ -189,6 +189,7 @@ function mount(options){
           var nextSeason=positive(next.season,route.season);
           var nextEpisode=positive(next.episode,null);
           if(!nextEpisode)throw new Error('Tsukiro catalogue resolver returned an invalid episode.');
+          if(!displayTitle||displayTitle==='Unknown anime')throw new Error('Select a Yozora title before switching episodes; the active stream has been kept intact.');
           var nextRoute=Object.assign({},route,{season:nextSeason,episode:nextEpisode,
             episodeName:text(next.episodeName||next.name||('Episode '+nextEpisode)),
             episodeCount:positive(next.episodeCount,route.episodeCount)});
@@ -199,6 +200,7 @@ function mount(options){
           resumeAt=nextEntry&&Number(nextEntry.position)>5?Number(nextEntry.position):0;
           resumeRestored=resumeAt<=0;
           context=buildContext(route,nextEntry);
+          context.media.title=displayTitle;
           if(runtime&&typeof runtime.updateContext==='function')runtime.updateContext(context);
           var navigation={available:true,direction:direction,season:route.season,episode:route.episode,
             targetEpisode:route.episode,episodeCount:route.episodeCount,seriesId:context.media.seriesId,
