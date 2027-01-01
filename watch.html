@@ -897,6 +897,7 @@ ANI_SEASONS_READY=getAniListSeasons().then(function(list){
     (!WATCH_ANILIST_ID&&WATCH_MAL_ID&&Number(anime.idMal)===WATCH_MAL_ID);
  });
  var initial=WATCH_SEASON_EXPLICIT?Math.min(Math.max(0,WATCH_SEASON-1),SN.length-1):Math.max(0,baseIndex);
+ window.__TSUKIRO_INITIAL_SEASON=initial+1;
  if(typeof progressId!=="undefined"){
   progressId=(tmdbId||title.toLowerCase().replace(/[^a-z0-9]+/g,"-"))+"_"+(typeof season!=="undefined"?season:initial+1)+"_"+episode;
   if(typeof savedProgress==="function"){
@@ -1080,6 +1081,7 @@ function resolve(){
   $('sub').disabled=false;$('dub').disabled=false;
   var identityWork=Promise.resolve(ANI_SEASONS_READY).then(function(){
     if(!Array.isArray(ANI_SEASONS)||!ANI_SEASONS.length)throw new Error('AniList season identities are unavailable. Playback stopped to prevent using a stale season identity.');
+    if(!params.has('season')&&Number(window.__TSUKIRO_INITIAL_SEASON)>0)season=Number(window.__TSUKIRO_INITIAL_SEASON);
     return resolveAniListSeasonIdentity(seasonIdentityBase,season).then(function(mapped){
       var identityKey=String(mapped.id)+'|'+String(mapped.malId||'')+'|'+season;
       if(seasonIdentityApplied!==identityKey){
