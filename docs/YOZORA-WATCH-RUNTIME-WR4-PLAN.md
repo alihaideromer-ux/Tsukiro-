@@ -299,3 +299,8 @@ A staging-only fixture mode now exercises the actual Tsukiro title-page action w
 - Automated tests assert both fixture-mode routing and preservation of the ordinary Watch Page destination.
 
 This is a staging branch test harness. It does not change `watch.html`, `yozora-config.js`, production routing, stable promotion, HLS Proxy, Lab or Android. Browser acceptance must now begin at the title page and use its Watch action; direct fixture opening is not a substitute for this test. PR #18 remains draft/open/unmerged.
+
+
+### Title-page handoff verification record
+
+The title-page handoff implementation and static route assertions passed Unified system tests run [53133284166](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53133284166): all five jobs passed, including host adapter and playback engine on Node 13.14.0 and Node 22, plus proxy-worker. Cloudflare Pages deployment from the updated branch completed successfully at https://feat-yozora-watch-runtime-ho.tsukiro-pr-preview.pages.dev (deployment `f4d3f0b7-15b9-42b2-9d6b-28d9c685c8c6`). CI and deployment establish code/test/build success; the title-page-to-fixture browser flow and reload behavior still require user verification in Vivo Browser.
