@@ -135,17 +135,28 @@ function autoStartTitlePage(instance){
   // Runtime owns confidence scoring, alias expansion and ambiguity handling.
   // waitForAll prevents the fixture from treating its first partial result as final.
   return Promise.resolve(runtime.search(title,{autoSelect:true,waitForAll:true})).then(function(result){
-    var results=result&&Array.isArray(result.results)?result.results:
-      (typeof runtime.getDiscoveryResults==='function'?runtime.getDiscoveryResults():[]);
-    var candidate=result&&result.selected,match=-1;
+    // Runtime.search() exposes display-safe results, while the confidence-selected
+    // provider identity is retained on runtime.selected and the full raw catalogue
+    // candidates remain on runtime.results. Resolve from that canonical selection,
+    // matching it back to the raw result index required by selectResult().
+    var visibleResults=typeof runtime.getDiscoveryResults==='function'?runtime.getDiscoveryResults():[];
+    var rawResults=Array.isArray(runtime.results)?runtime.results:[];
+    var candidate=result&&result.selected||runtime.selected||
+      (runtime.stream&&runtime.stream.selected)||null;
+    var match=-1;
     if(candidate){
-      for(var i=0;i<results.length;i++){
-        if(sameFixtureIdentity(candidate,results[i])){match=i;break;}
+      for(var i=0;i<rawResults.length;i++){
+        if(rawResults[i]===candidate){match=i;break;}
+      }
+      if(match<0){
+        for(var identityIndex=0;identityIndex<rawResults.length;identityIndex++){
+          if(sameFixtureIdentity(candidate,rawResults[identityIndex])){match=identityIndex;break;}
+        }
       }
       if(match<0){
         var candidateAliases=fixtureTitleAliases(candidate).map(normalizeFixtureTitle);
-        for(var aliasIndex=0;aliasIndex<results.length;aliasIndex++){
-          var resultAliases=fixtureTitleAliases(results[aliasIndex]).map(normalizeFixtureTitle);
+        for(var aliasIndex=0;aliasIndex<rawResults.length;aliasIndex++){
+          var resultAliases=fixtureTitleAliases(rawResults[aliasIndex]).map(normalizeFixtureTitle);
           if(resultAliases.some(function(alias){return candidateAliases.indexOf(alias)!==-1;})){
             match=aliasIndex;break;
           }
@@ -153,17 +164,18 @@ function autoStartTitlePage(instance){
       }
     }
     if(match<0){
-      log('AUTO-START STOPPED · Runtime did not return a confident selectable identity · '+JSON.stringify({
-        title:title,resultCount:results.length,autoSelected:!!(result&&result.autoSelected),
-        candidates:results.slice(0,5).map(function(item){return {title:item.title,aliases:fixtureTitleAliases(item),score:item.score,provider:item.provider};})
+      log('AUTO-START STOPPED · Runtime did not expose a confident selectable identity · '+JSON.stringify({
+        title:title,resultCount:rawResults.length,visibleResultCount:visibleResults.length,
+        autoSelected:!!(result&&result.autoSelected),candidate: candidate?{title:candidate.title,provider:candidate.provider,score:candidate.score,aliases:fixtureTitleAliases(candidate)}:null,
+        candidates:visibleResults.slice(0,5).map(function(item){return {title:item.title,score:item.score,provider:item.provider};})
       }));
-      status.textContent=results.length?
-        'Yozora found possible title matches, but none passed Runtime confidence selection. Choose a title only if the match is correct.':
+      status.textContent=rawResults.length?
+        'Yozora found possible title matches, but Runtime did not expose a confident selectable identity. Check discovery diagnostics.':
         'Yozora could not find a title identity. Check discovery diagnostics.';
       return null;
     }
-    var selectedItem=results[match],selectedTitle=selectedItem.title||candidate&&candidate.title||title;
-    var selectableIndex=Number.isFinite(Number(selectedItem.index))?Number(selectedItem.index):match;
+    var selectedItem=rawResults[match],selectedTitle=selectedItem.title||candidate&&candidate.title||title;
+    var selectableIndex=match;
     var resumeAt=typeof instance.prepareResumeForTitle==='function'?instance.prepareResumeForTitle(selectedTitle):0;
     log('AUTO-START · confident identity mapped to selectable result · '+JSON.stringify({
       requestedTitle:title,selectedTitle:selectedTitle,index:selectableIndex,score:selectedItem.score,
