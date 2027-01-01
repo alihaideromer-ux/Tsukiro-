@@ -57,6 +57,7 @@ assert.ok(fixture.indexOf("fixtureEntryParams.get('source')!=='title-page'")>=0,
 assert.ok(fixture.indexOf('runtime.search(title)')>=0,'title-page handoff must automatically search the handed-off title');
 assert.ok(fixture.indexOf('runtime.selectResult(match)')>=0,'title-page handoff must automatically select an exact title match');
 assert.ok(fixture.indexOf('runtime.resolve()')>=0,'title-page handoff must automatically resolve the selected episode');
+assert.ok(fixture.indexOf('instance.prepareResumeForTitle(results[match].title||title)')>=0,'automatic title-page playback must prepare the selected title resume position before selecting and resolving it');
 (async function(){
   var h=makeHarness(),route=h.adapter.parseRoute('?title=Frieren&season=1&episode=2&tmdbId=100&anilistId=154587&malId=52991');
   assert.strictEqual(route.title,'Frieren');
@@ -166,6 +167,22 @@ assert.ok(fixture.indexOf('runtime.resolve()')>=0,'title-page handoff must autom
   assert.strictEqual(h.dispatched.length,3,'next episode beyond the known season boundary must not be dispatched');
   boundary.destroy();
   bounded.destroy();
+
+  var aliasStorage=makeStorage([{key:'frieren-beyond-journeys-end_1_1',title:'Frieren: Beyond Journey’s End',season:1,episode:1,position:63,duration:120,updatedAt:2}]);
+  var aliasHost=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:aliasStorage,
+    search:'?title=Frieren&season=1&episode=1'});
+  assert.strictEqual(aliasHost.context.playback.resumeAt,0,'catalogue title may not yet match the discovered provider title at initial mount');
+  var preparedResume=aliasHost.prepareResumeForTitle('Frieren: Beyond Journey’s End');
+  assert.strictEqual(preparedResume,63,'title discovery must find saved progress under the selected provider title');
+  assert.strictEqual(aliasHost.runtime.context.playback.resumeAt,63,'saved position must be placed into Runtime context before resolve');
+  assert.strictEqual(aliasHost.runtime.updateAutoSearchStates[0],false,'resume context refresh must suppress competing implicit discovery');
+  assert.strictEqual(aliasHost.runtime.options.autoSearch,true,'resume preparation must restore the Runtime auto-search setting');
+  h.getMountOptions().onEvent({eventVersion:1,type:'playback.progress',media:{},data:{position:70,duration:120}});
+  assert.strictEqual(aliasStorage.read()[0].position,63,'progress must not overwrite the saved position before resume is applied');
+  h.getMountOptions().onEvent({eventVersion:1,type:'playback.resume-applied',media:{},data:{position:63,target:63}});
+  h.getMountOptions().onEvent({eventVersion:1,type:'playback.progress',media:{},data:{position:70,duration:120}});
+  assert.strictEqual(aliasStorage.read()[0].position,70,'progress may advance after the restored position is applied');
+  aliasHost.destroy();
 
   var reloadStorage=makeStorage();
   var firstSession=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:reloadStorage,
