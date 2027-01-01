@@ -242,9 +242,14 @@ The host adapter first checks the Runtime's current discovery results after an e
 
 ## Latest WR-4 staging status — 2027-01-01
 
-The isolated host-adapter fixture is deployed at https://be2f2d7c.tsukiro-pr-preview.pages.dev/examples/watch-runtime-host-adapter-fixture.html. The user confirmed that the latest Runtime version is displayed and episode navigation works normally; streaming playback and Sub/Dub had been confirmed earlier in the fixture. Tsukiro CI run [53120460497](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53120460497) passed all five jobs on Node 13.14.0/22 plus proxy-worker tests. Continue Watching resume/progress browser round-trip and the broader controls/provider-fallback/error matrix remain pending. The live Watch Page remains unchanged; no merge, production routing, stable promotion or Android changes are included.
+The isolated host-adapter fixture is deployed at https://0a5d037e.tsukiro-pr-preview.pages.dev/examples/watch-runtime-host-adapter-fixture.html. The user confirmed that the latest Runtime version is displayed, episode navigation works normally, and resume works during episode navigation; streaming playback and Sub/Dub had been confirmed earlier in the fixture. Tsukiro CI run [53120460497](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53120460497) passed all five jobs on Node 13.14.0/22 plus proxy-worker tests. Continue Watching resume/progress browser round-trip and the broader controls/provider-fallback/error matrix remain pending. The live Watch Page remains unchanged; no merge, production routing, stable promotion or Android changes are included.
 
 
 ## Documentation-refresh CI — 2027-01-01
 
 The documentation/status refresh was checked by Unified system tests run [53120974376](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53120974376). All five jobs passed: proxy-worker, host-adapter on Node 13.14.0 and Node 22, and playback-engine on both Node versions.
+
+
+## Additional browser acceptance — 2027-01-01
+
+The user has now confirmed that resume works during episode navigation in the latest staging host-adapter fixture. This closes the episode-navigation resume check. It does not yet verify Continue Watching restoration after refresh/re-entry, durable progress persistence across a fresh session, or completion cleanup.
