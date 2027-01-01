@@ -54,13 +54,14 @@ var hostedScriptPattern=new RegExp('<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>',
 while((hostedScriptMatch=hostedScriptPattern.exec(hostedWatch))!==null){
   if(hostedScriptMatch[1].trim())new vm.Script(hostedScriptMatch[1],{filename:'watch-runtime.html'});
 }
-assert.ok(hostedWatch.indexOf("var CHANNEL=IS_PREVIEW?'staging':'stable'")>=0,'preview hosts must use staging and production hosts must use stable');
+assert.ok(hostedWatch.indexOf("CHANNEL=IS_PREVIEW&&requestedChannel!=='stable'?'staging':'stable'")>=0,'preview hosts default to staging, allow an explicit stable smoke test, and production always uses stable');
 assert.ok(hostedWatch.indexOf("watchRuntimeHostAdapter")>=0,'episode navigation must retain the hosted Watch Page route');
 assert.ok(hostedWatch.indexOf("instance.prepareResumeForTitle(selectedTitle)")>=0,'real Watch Page must prepare title-specific Continue Watching before provider resolution');
 assert.ok(hostedWatch.indexOf("runtime.stream.select(directItem)")>=0,'real Watch Page must use the handed-off AniList identity fast path');
 assert.ok(hostedWatch.indexOf("playback.resume-applied")>=0,'real Watch Page must expose player-owned resume restoration events');
 assert.ok(hostedWatch.indexOf("resolveEpisode:function(request)")>=0,'real Watch Page must keep episode navigation under Tsukiro host control');
-assert.ok(hostedWatch.indexOf("tsukiro-pr-preview")>=0,'Watch Page must select staging only on preview hosts and stable elsewhere');
+assert.ok(hostedWatch.indexOf("tsukiro-pr-preview")>=0,'Watch Page must select staging only on preview hosts unless stable is explicitly requested');
+assert.ok(hostedWatch.indexOf("watchRuntimeChannel")>=0,'episode route persistence must preserve an explicit stable-channel preview test');
 assert.ok(titlePage.indexOf('q.set("source","title-page")')>=0,'normal Watch Page handoffs must identify their catalogue origin for automatic start');
 var fixture=fs.readFileSync(__dirname+'/../examples/watch-runtime-host-adapter-fixture.html','utf8');
 var scriptPattern=/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi,scriptMatch;
@@ -88,6 +89,13 @@ assert.ok(fixture.indexOf("fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json'
 assert.ok(fixture.indexOf('playback.resume-applied')>=0,'fixture event log must expose player-owned resume application for browser acceptance');
 assert.ok(fixture.indexOf('instance.prepareResumeForTitle(selectedTitle)')>=0,'automatic title-page playback must prepare the Runtime-selected title resume position before selecting and resolving it');
 (async function(){
+  var stableHarness=makeHarness();
+  var stableConfig={channel:'stable',manifestUrl:'https://yozora-watch-runtime.alihaideromer.workers.dev/channels/stable.json',
+    loaderUrl:'https://yozora-watch-runtime.alihaideromer.workers.dev/bootstrap/yozora-watch-loader.js',
+    loaderIntegrity:'sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==',loaderVersion:'1.1.0'};
+  var stableHost=await stableHarness.adapter.mount({target:makeTarget(),runtimeConfig:stableConfig,storage:makeStorage([])});
+  assert.strictEqual(stableHarness.getMountOptions().channel,'stable','host adapter must accept the production stable channel');
+  stableHost.destroy();
   var h=makeHarness(),route=h.adapter.parseRoute('?title=Frieren&season=1&episode=2&tmdbId=100&anilistId=154587&malId=52991');
   assert.strictEqual(route.title,'Frieren');
   assert.strictEqual(route.season,1);
