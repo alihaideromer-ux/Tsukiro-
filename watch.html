@@ -175,7 +175,7 @@ async function loadWatchEpisodes(){
       var response=await fetch('https://api.ani.zip/mappings?'+identity);
       if(!response.ok)throw new Error('AniZip HTTP '+response.status);
       var data=await response.json();
-      items=Object.entries(data.episodes||{}).filter(function(entry){return /^\\d+$/.test(entry[0]);}).map(function(entry){var e=entry[1]||{},number=Number(entry[0]);return{number:number,title:(e.title&&(e.title.en||e.title['x-jat']))||('Episode '+number),image:e.image||'',date:e.airdate||''};}).sort(function(a,b){return a.number-b.number;});
+      items=Object.entries(data.episodes||{}).filter(function(entry){return /^\d+$/.test(entry[0]);}).map(function(entry){var e=entry[1]||{},number=Number(entry[0]);return{number:number,title:(e.title&&(e.title.en||e.title['x-jat']))||('Episode '+number),image:e.image||'',date:e.airdate||''};}).sort(function(a,b){return a.number-b.number;});
     }
   }catch(error){log('Episode list unavailable · '+error.message);}
   if(!items.length){$('episodeCountLabel').textContent=episodeCount?episodeCount+' episodes':'Episode navigation';$('episodeList').innerHTML='<p class="episode-list-empty">The episode list is unavailable for this title. Use Previous and Next to navigate.</p>';return;}
