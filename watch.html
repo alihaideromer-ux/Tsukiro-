@@ -799,18 +799,31 @@ function aniRequest(vars){
 function getAniListSeasons(){
  var vars=WATCH_ANILIST_ID?{id:WATCH_ANILIST_ID}:WATCH_MAL_ID?{idMal:WATCH_MAL_ID}:{search:WATCH_TITLE};
  return aniRequest(vars).then(function(base){
-  var list=[base],current=base,seen={};seen[String(base.id)]=true;
-  function next(){
-   var edges=current.relations&&Array.isArray(current.relations.edges)?current.relations.edges:[];
-   var sequels=edges.filter(function(e){return e.relationType==="SEQUEL"&&e.node&&e.node.type==="ANIME"&&!seen[String(e.node.id)]});
-   var candidate=sequels.find(function(e){return e.node.format==="TV"})||sequels.find(function(e){return e.node.format==="ONA"})||null;
-   if(!candidate)return Promise.resolve(list);
-   seen[String(candidate.node.id)]=true;
-   var node=candidate.node;
-   list.push({id:Number(node.id)||0,idMal:Number(node.idMal)||0,episodes:Number(node.episodes)||0,format:node.format,title:node.title});
-   return aniRequest({id:Number(node.id)}).then(function(full){list[list.length-1]=full;current=full;return next()});
+  var fetchOne=function(id){return aniRequest({id:Number(id)});};
+  var seen={};seen[String(base.id)]=true;
+  function walk(start,relation,max){
+   var out=[],current=start;
+   function step(n){
+    if(n>=max)return Promise.resolve(out);
+    var edges=current.relations&&Array.isArray(current.relations.edges)?current.relations.edges:[];
+    var edge=edges.find(function(e){
+     return e.relationType===relation&&e.node&&e.node.type==="ANIME"&&
+       e.node.format===base.format&&!seen[String(e.node.id)];
+    });
+    if(!edge)return Promise.resolve(out);
+    var id=Number(edge.node.id)||0;
+    if(!id)return Promise.resolve(out);
+    seen[String(id)]=true;
+    return fetchOne(id).then(function(full){
+     if(!full||!Number(full.id))return out;
+     out.push(full);current=full;return step(n+1);
+    }).catch(function(){return out});
+   }
+   return step(0);
   }
-  return next();
+  return Promise.all([walk(base,"PREQUEL",8),walk(base,"SEQUEL",8)]).then(function(parts){
+   return parts[0].reverse().concat([base],parts[1]);
+  });
  });
 }
 function tmdbSeasonMetadata(anime,index){
@@ -1018,41 +1031,25 @@ function searchMegaPlayDirect(){
 }
 var seasonIdentityBase=null,seasonIdentityApplied='';
 async function resolveAniListSeasonIdentity(base,targetSeason){
-  if(!base||(!Number(base.id)&&!Number(base.malId)))throw new Error('This season needs an AniList or MAL identity before playback can be mapped safely.');
-  var current={id:Number(base.id)||0,malId:Number(base.malId)||0,title:base.title||title};
-  var gql='query($id:Int,$idMal:Int){Media(id:$id,idMal:$idMal,type:ANIME){relations{edges{relationType node{id idMal type format title{romaji english}}}}}}';
-  for(var step=1;step<targetSeason;step++){
-    var response=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:gql,variables:{id:current.id||null,idMal:current.id?null:(current.malId||null)}})});
-    if(!response.ok)throw new Error('AniList season relation lookup returned HTTP '+response.status+'.');
-    var payload=await response.json(),media=payload&&payload.data&&payload.data.Media;
-    if(!media)throw new Error('AniList could not find the current season identity.');
-    var edges=media.relations&&Array.isArray(media.relations.edges)?media.relations.edges:[];
-    var sequels=edges.filter(function(edge){return edge.relationType==='SEQUEL'&&edge.node&&edge.node.type==='ANIME';});
-    var next=sequels.find(function(edge){return edge.node.format==='TV';})||sequels[0];
-    if(!next)throw new Error('AniList has no linked sequel for season '+(step+1)+'. Playback was stopped rather than replaying Season 1.');
-    current={id:Number(next.node.id)||0,malId:Number(next.node.idMal)||0,title:next.node.title&&(next.node.title.english||next.node.title.romaji)||current.title};
-    if(!current.id)throw new Error('AniList sequel relation did not contain a usable anime ID.');
-  }
-  return current;
+  var target=ANI_SEASONS[Math.max(0,Number(targetSeason)-1)];
+  if(!target||!Number(target.id))throw new Error('AniList has no identity record for Season '+targetSeason+'. Playback was stopped rather than reusing another season identity.');
+  return {id:Number(target.id)||0,malId:Number(target.idMal)||0,title:aniTitle(target),format:target.format||'',episodes:Number(target.episodes)||0};
 }
 function resolve(){
   if(!stream||!selected){status('Search and select a valid anime title first.','bad');return Promise.resolve();}
   $('sub').disabled=false;$('dub').disabled=false;
   var identityWork=Promise.resolve();
-  if(season>1){
-    if(!seasonIdentityBase||(!seasonIdentityBase.id&&!seasonIdentityBase.malId)){
-      seasonIdentityBase={id:selected.id,malId:selected.malId,title:selected.title};
-    }
-    var identityKey=String(seasonIdentityBase.id||'')+'|'+String(seasonIdentityBase.malId||'')+'|'+season;
-    if(seasonIdentityApplied!==identityKey){
-      identityWork=resolveAniListSeasonIdentity(seasonIdentityBase,season).then(function(mapped){
+  if(Array.isArray(ANI_SEASONS)&&ANI_SEASONS.length){
+    identityWork=resolveAniListSeasonIdentity(seasonIdentityBase,season).then(function(mapped){
+      var identityKey=String(mapped.id)+'|'+String(mapped.malId||'')+'|'+season;
+      if(seasonIdentityApplied!==identityKey){
         selected.id=mapped.id;selected.malId=mapped.malId||0;selected.title=mapped.title||selected.title;
         selected.path='';selected.provider='AniList season relation';selected.providerId='';selected.providerIds={};selected.animeParadiseId='';
         seasonIdentityApplied=identityKey;
-        log('Season identity mapped · Season '+season+' → '+selected.title+' · AniList '+selected.id+(selected.malId?' · MAL '+selected.malId:'')+'.');
+        log('Season identity selected from shared AniList chain · Season '+season+' → '+selected.title+' · AniList '+selected.id+(selected.malId?' · MAL '+selected.malId:'')+'.');
         $('matchNote').textContent='Season '+season+' identity: '+selected.title+' · AniList '+selected.id;
-      });
-    }
+      }
+    });
   }
   return identityWork.then(function(){
     beginPlaybackTiming(selected.title+' · Season '+season+' · Episode '+episode+' · '+mode);
