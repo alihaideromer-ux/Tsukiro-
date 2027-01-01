@@ -774,17 +774,65 @@ $("pf").onclick=function(){nav("studio")};
 try{var ss=JSON.parse(localStorage.getItem(SKEY)||"{}");if(["light","dark"].indexOf(ss.m)>-1)setMode(ss.m);if(ss.t&&chkT(JSON.stringify(expT(ss.t))).t){TS=ss.t;applyTS()}}catch(e){}
 
 chips();tr();cws();nws();days();sch();hero(0);auto();route();
-/* TMDB episode data; each season uses its own slot, so progress stays separate */
+/* TMDB episode data; resilient lookup with TV/movie ID validation. */
 function clean(t){return String(t||"").replace(/</g,"‹").replace(/>/g,"›").replace(/"/g,"”")}
-function tmdb(p){return fetch("https://api.themoviedb.org/3"+p,{headers:{Authorization:"Bearer "+TMDB_KEY}}).then(function(r){if(!r.ok)throw r.status;return r.json()})}
-function season(k){var q=SN[k];tmdb("/tv/"+tmId+"/season/"+q[3]).then(function(j){var now=new Date().toISOString().slice(0,10);
- var e=j.episodes.filter(function(x){return x.air_date&&x.air_date<=now}).map(function(x){return{t:clean(x.name),d:clean(x.overview)||"No description yet.",img:x.still_path,a:x.air_date,m:x.runtime}});
- if(!e.length){toast("No aired episodes yet");return}
- if(art&&pct>1&&pct<95)prog[sel+"-"+ei]=pct/100;save();stopArt();
- TM[k]={n:q[0],e:e};sel=k;sc=k;ei=Math.min(Math.max(0,WATCH_EPISODE-1),e.length-1);pct=(prog[k+"-"+ei]||0)*100;rWatch()}).catch(function(){toast("Could not load episodes from TMDB")})}
-(WATCH_TMDB_ID?tmdb("/tv/"+encodeURIComponent(WATCH_TMDB_ID)):tmdb("/search/tv?query="+encodeURIComponent(TMDB_SHOW)).then(function(j){var f=j.results[0];if(!f)throw 0;return tmdb("/tv/"+f.id)})).then(function(d){tmId=d.id||Number(WATCH_TMDB_ID)||0;
+var WATCH_TMDB_TYPE=(WATCH_PARAMS.get("tmdbType")||"").toLowerCase();
+function tmdb(p){
+ var attempt=0;
+ function run(){
+  attempt++;
+  var controller=typeof AbortController!=="undefined"?new AbortController():null;
+  var timer=controller?setTimeout(function(){controller.abort()},12000):null;
+  return fetch("https://api.themoviedb.org/3"+p,{headers:{Authorization:"Bearer "+TMDB_KEY},signal:controller?controller.signal:undefined})
+   .then(function(r){if(!r.ok)throw new Error("TMDB HTTP "+r.status);return r.json()})
+   .then(function(j){if(timer)clearTimeout(timer);return j})
+   .catch(function(e){if(timer)clearTimeout(timer);if(attempt<3)return new Promise(function(resolve){setTimeout(resolve,350*attempt)}).then(run);throw e});
+ }
+ return run();
+}
+function normTitle(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim()}
+function findTv(){
+ return tmdb("/search/tv?query="+encodeURIComponent(TMDB_SHOW)).then(function(j){
+  var results=Array.isArray(j.results)?j.results:[];
+  if(!results.length)throw new Error("No TV results for "+TMDB_SHOW);
+  var target=normTitle(TMDB_SHOW);
+  results.sort(function(a,b){
+   function score(x){var n=normTitle(x.name),o=normTitle(x.original_name);return (n===target?1000:0)+(o===target?900:0)+(n.indexOf(target)>=0&&target?100:0)+(o.indexOf(target)>=0&&target?80:0)+Math.min(50,Number(x.popularity)||0)}
+   return score(b)-score(a);
+  });
+  return tmdb("/tv/"+results[0].id);
+ });
+}
+function loadTv(){
+ if(WATCH_TMDB_ID&&WATCH_TMDB_TYPE==="tv"){
+  return tmdb("/tv/"+encodeURIComponent(WATCH_TMDB_ID)).catch(function(){return findTv()});
+ }
+ // Movie IDs are never sent to /tv; absent/unknown types use title lookup.
+ return findTv();
+}
+function showTmdbFailure(message){
+ tmId=0;SN=[];TM[0]={n:"Unavailable",e:[]};sel=0;sc=0;ei=0;rWatch();
+ toast(message||"TMDB data unavailable. Retry by reloading the page.");
+}
+function season(k){
+ var q=SN[k];if(!q)return;
+ tmdb("/tv/"+tmId+"/season/"+q[3]).then(function(j){
+  var now=new Date().toISOString().slice(0,10);
+  var e=(Array.isArray(j.episodes)?j.episodes:[]).filter(function(x){return x.air_date&&x.air_date<=now}).map(function(x){return{t:clean(x.name),d:clean(x.overview)||"No description yet.",img:x.still_path,a:x.air_date,m:x.runtime}});
+  if(art&&pct>1&&pct<95)prog[sel+"-"+ei]=pct/100;save();stopArt();
+  TM[k]={n:q[0],e:e};sel=k;sc=k;ei=e.length?Math.min(Math.max(0,WATCH_EPISODE-1),e.length-1):0;pct=(prog[k+"-"+ei]||0)*100;rWatch();
+  if(!e.length)toast("No aired episodes available for this season yet");
+ }).catch(function(){toast("Could not load this season from TMDB. Reload to retry.")});
+}
+loadTv().then(function(d){
+ if(!d||!Array.isArray(d.seasons))throw new Error("Invalid TMDB TV response");
+ tmId=Number(d.id)||0;if(!tmId)throw new Error("TMDB returned no TV ID");
  var l=d.seasons.filter(function(x){return x.season_number>0}).slice(0,S.length);
- SN=l.map(function(x,k){S[k][0]=clean(d.name);return[clean(x.name),x.episode_count+" episodes",0,x.season_number]});var initialSeasonIndex=SN.findIndex(function(x){return Number(x[3])===WATCH_SEASON});season(initialSeasonIndex>=0?initialSeasonIndex:0)}).catch(function(){toast("Could not reach TMDB. Showing demo episodes")});
+ if(!l.length)throw new Error("No seasons found");
+ SN=l.map(function(x,k){S[k][0]=clean(d.name);return[clean(x.name),x.episode_count+" episodes",0,x.season_number]});
+ var initialSeasonIndex=SN.findIndex(function(x){return Number(x[3])===WATCH_SEASON});
+ season(initialSeasonIndex>=0?initialSeasonIndex:0);
+}).catch(function(){showTmdbFailure("Could not load TMDB data. Reload the page to retry.");});
 (function(){if(matchMedia("(prefers-reduced-motion: reduce)").matches||!window.IntersectionObserver)return;
 document.querySelectorAll(".row").forEach(function(r){var flick=false,pts=[],seen=new WeakSet();
 function add(e){var t=performance.now();pts.push([t,e.changedTouches[0].clientX]);while(t-pts[0][0]>100)pts.shift()}
