@@ -447,7 +447,7 @@ function thumb(th,u){
   im.onload=()=>{im.classList.add("on");setTimeout(done,600)};im.onerror=()=>{im.remove();done()};
   th.append(im);im.src=u;
 }
-function watchUrl(it,n,name,episodeCount){const q=new URLSearchParams({title:it.title||"Anime",episode:String(n||1),name:String(name||("Episode "+(n||1)))});if(Number(episodeCount)>0)q.set("episodeCount",String(Math.floor(Number(episodeCount))));if(it.id&&it.id[0]==="a")q.set("anilistId",it.id.slice(1));if(it.tm&&it.tm.id)q.set("tmdbId",String(it.tm.id));if(it.tm&&it.tm.type)q.set("tmdbType",it.tm.type);return "watch.html?"+q.toString()}
+function watchUrl(it,n,name,episodeCount){const q=new URLSearchParams({title:it.title||"Anime",episode:String(n||1),name:String(name||("Episode "+(n||1)))});if(Number(episodeCount)>0)q.set("episodeCount",String(Math.floor(Number(episodeCount))));if(it.id&&it.id[0]==="a")q.set("anilistId",it.id.slice(1));if(it.tm&&it.tm.id)q.set("tmdbId",String(it.tm.id));if(it.tm&&it.tm.type)q.set("tmdbType",it.tm.type);const fixtureMode=new URLSearchParams(location.search).get("watchRuntimeFixture")==="1";if(fixtureMode){q.set("source","title-page");return "examples/watch-runtime-host-adapter-fixture.html?"+q.toString()}return "watch.html?"+q.toString()}
 async function episodes(it){
   const box=$("#p1");box.innerHTML='<p class="note">Loading episodes…</p>';
   let list=[];
@@ -648,6 +648,7 @@ async function close(){
 document.addEventListener("pointerdown",e=>{const c=e.target.closest(".card:not(.sk)");if(c)logo(data[c.dataset.r][c.dataset.i])});
 document.addEventListener("click",e=>{const c=e.target.closest(".card");if(c&&!c.classList.contains("sk")&&!isOpen)open(c)});
 $("#back").addEventListener("click",()=>trail.length?goBack():close());
+if(new URLSearchParams(location.search).get("watchRuntimeFixture")==="1")$(".watch").textContent="▶ Test Yozora Runtime · EP 1";
 $(".watch").addEventListener("click",()=>{if(shown)location.href=watchUrl(shown,1,"Episode 1")});
 document.querySelectorAll(".dtabs button").forEach(b=>b.onclick=()=>swapTab(b.dataset.t));
 // Swipe left or right anywhere from the tab bar down to change tabs.
