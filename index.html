@@ -447,7 +447,7 @@ function thumb(th,u){
   im.onload=()=>{im.classList.add("on");setTimeout(done,600)};im.onerror=()=>{im.remove();done()};
   th.append(im);im.src=u;
 }
-function watchUrl(it,n,name,episodeCount){const q=new URLSearchParams({title:it.title||"Anime",episode:String(n||1),name:String(name||("Episode "+(n||1)))});if(Number(episodeCount)>0)q.set("episodeCount",String(Math.floor(Number(episodeCount))));if(it.id&&it.id[0]==="a")q.set("anilistId",it.id.slice(1));if(it.tm&&it.tm.id)q.set("tmdbId",String(it.tm.id));if(it.tm&&it.tm.type)q.set("tmdbType",it.tm.type);q.set("source","title-page");const fixtureMode=new URLSearchParams(location.search).get("watchRuntimeFixture")==="1";if(fixtureMode)return "examples/watch-runtime-host-adapter-fixture.html?"+q.toString();if(/\\.tsukiro-pr-preview\\.pages\\.dev$/i.test(location.hostname))q.set("watchRuntimeHostAdapter","1");return "watch.html?"+q.toString()}
+function watchUrl(it,n,name,episodeCount){const q=new URLSearchParams({title:it.title||"Anime",episode:String(n||1),name:String(name||("Episode "+(n||1)))});if(Number(episodeCount)>0)q.set("episodeCount",String(Math.floor(Number(episodeCount))));if(it.id&&it.id[0]==="a")q.set("anilistId",it.id.slice(1));if(it.tm&&it.tm.id)q.set("tmdbId",String(it.tm.id));if(it.tm&&it.tm.type)q.set("tmdbType",it.tm.type);q.set("source","title-page");const fixtureMode=new URLSearchParams(location.search).get("watchRuntimeFixture")==="1";if(fixtureMode)return "examples/watch-runtime-host-adapter-fixture.html?"+q.toString();if(/\.tsukiro-pr-preview\.pages\.dev$/i.test(location.hostname))q.set("watchRuntimeHostAdapter","1");return "watch.html?"+q.toString()}
 async function episodes(it){
   const box=$("#p1");box.innerHTML='<p class="note">Loading episodes…</p>';
   let list=[];
