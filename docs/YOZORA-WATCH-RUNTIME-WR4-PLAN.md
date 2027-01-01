@@ -328,3 +328,10 @@ The adapter now exposes a pre-resolution resume preparation step. After discover
 Regression coverage verifies a title alias mismatch, saved-position lookup after discovery, Runtime context update before resolution, suppression/restoration of auto-search, and that progress cannot overwrite the saved position before resume-applied. The latest change is committed in branch history; CI and a fresh preview deployment/browser verification are pending. Do not mark refresh resume accepted until the user confirms the saved position is restored in Vivo Browser.
 
 Scope remains the staging fixture/host-adapter branch. No watch.html, yozora-config.js, production routing, stable promotion, HLS Proxy, Lab or Android changes. PR #18 remains draft/open/unmerged.
+
+
+## Automatic-start resume restoration CI and preview — 2027-01-01
+
+The resume-ordering regression and its follow-up test correction passed Unified system tests run [53136212760](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53136212760). All five jobs passed: host adapter on Node 13.14.0 and Node 22, playback engine on both Node versions, and proxy-worker.
+
+Cloudflare Pages deployed the latest branch head `067dc156b8093fceeae2b68d2a482d5b2c547b5c` successfully as deployment `11eb7e7d-3a84-446b-9760-c1590a5e27eb`; the branch alias now points to that deployment: https://feat-yozora-watch-runtime-ho.tsukiro-pr-preview.pages.dev. This is a staging preview only. The user must verify in Vivo Browser that the refreshed title-page-launched fixture resumes from the saved position. PR #18 remains draft/open/unmerged.
