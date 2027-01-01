@@ -8,7 +8,7 @@ function positive(value,fallback){
   return isFinite(number)&&number>0?Math.floor(number):fallback;
 }
 function slug(value){
-  return text(value).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'unknown-title';
+  return text(value).toLowerCase().replace(/[^a-z0-9]+/g,'-')||'unknown-title';
 }
 function parseRoute(search){
   var params=new URLSearchParams(search==null?(root.location&&root.location.search||''):search);
@@ -176,7 +176,7 @@ function mount(options){
       runtime:runtime,
       context:context,
       route:route,
-      progressKey:key,
+      getProgressKey:function(){return key;},
       destroy:function(){if(destroyed)return;destroyed=true;if(runtime&&typeof runtime.destroy==='function')runtime.destroy();runtime=null;},
       getRuntimeInfo:function(){return runtime&&runtime.getRuntimeInfo?runtime.getRuntimeInfo():null;}
     };
