@@ -377,6 +377,16 @@ html[data-nav=compact] .tab button{font-size:0;gap:0;padding:11px 0}
 .d-ttl{color:#fff;font-size:12px;font-weight:600;text-shadow:0 1px 6px #000}.art-video-player:not(.art-control-show) .d-ttl{display:none}
 .d-skip{background:#000a;color:#fff;border:1px solid #fff8;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;display:none}
 </style>
+<style id="dawn-yozora-adapter">
+#watch .player{background:#000!important}
+#watch #art{position:absolute;inset:0;width:100%;height:100%;min-height:100%;z-index:1}
+#watch #art>.yozora-playback,#watch #art .yozora-playback__screen,#watch #art .art-video-player{width:100%!important;height:100%!important}
+#watch #art .yozora-playback__screen,#watch #art .yozora-playback__screen.artplayer-app{aspect-ratio:auto!important}
+#watch #art .yozora-playback__status{display:none!important}
+#watch #art .art-video-player{font-family:system-ui,sans-serif}
+#watch #art .art-settings{max-height:calc(100% - 64px);overflow-y:auto}
+#watch #art .art-control-time{display:none!important}
+</style>
 </head><body>
 <section id="home" class="on">
 <div id="hw"><div class="hero" id="hhero"><div class="sun"></div><div class="hill"></div><div class="fade"></div></div>
@@ -795,5 +805,195 @@ c.addEventListener("touchend",function(e){if(stopped&&!moved)e.preventDefault();
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply);
   else apply();
 })();
+</script>
+<div class="runtime-internals" aria-hidden="true">
+  <div id="episodeTitle"></div><div id="seriesTitle"></div><span id="seasonLabel"></span><span id="episodeLabel"></span>
+  <div id="trackControls">
+    <select id="quality"><option value="-1">Auto</option></select>
+    <select id="audio"><option value="-1">Default</option></select>
+    <select id="subtitles"><option value="-1">Off</option></select>
+    <select id="speed"><option>1</option></select>
+  </div>
+  <button id="sub" type="button">Sub</button><button id="dub" type="button">Dub</button>
+  <button id="retry" type="button">Retry</button><button id="alternate" type="button">Next provider</button>
+  <div id="status" role="status"></div><div id="empty"></div><div id="sources"></div><div id="matchNote"></div><div id="discoveryNote"></div>
+  <div id="seriesPoster"></div><div id="sidebarTitle"></div><div id="sidebarMeta"></div>
+  <button id="prevEpisode" type="button"></button><button id="nextEpisode" type="button"></button>
+  <div id="episodeCount"></div><div id="episodeList"></div>
+  <input id="search" type="search"><button id="searchBtn" type="button"></button><button id="directMegaPlay" type="button"></button>
+  <div id="results"></div><button id="pauseLog" type="button"></button><button id="copyLog" type="button"></button>
+  <div id="log"></div><div id="logStatus"></div>
+
+<script src="yozora-config.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded',async function(){
+(async function(){
+'use strict';
+var $=function(id){return document.getElementById(id);};
+window.addEventListener('error',function(event){
+  var message='Player startup error · '+(event.message||'script failed to load');
+  var node=document.getElementById('status');
+  if(node){node.textContent=message;node.className='status bad';}
+  var logNode=document.getElementById('log');
+  if(logNode)logNode.textContent=message+'\\n'+logNode.textContent;
+});
+window.addEventListener('unhandledrejection',function(event){
+  var reason=event.reason&&event.reason.message?event.reason.message:String(event.reason||'unknown rejection');
+  var message='Player startup rejection · '+reason;
+  var node=document.getElementById('status');
+  if(node){node.textContent=message;node.className='status bad';}
+  var logNode=document.getElementById('log');
+  if(logNode)logNode.textContent=message+'\\n'+logNode.textContent;
+});
+async function loadDependency(src,label){return new Promise(function(resolve,reject){var script=document.createElement('script'),done=false,timer=setTimeout(function(){if(done)return;done=true;script.remove();reject(new Error(label+' timed out after 10 seconds'));},10000);script.src=src;script.async=true;script.onload=function(){if(done)return;done=true;clearTimeout(timer);resolve(true);};script.onerror=function(){if(done)return;done=true;clearTimeout(timer);reject(new Error(label+' failed to load'));};document.head.appendChild(script);});}
+var dependencyResults=await Promise.all([
+  loadDependency('https://cdn.jsdelivr.net/npm/artplayer@5.2.5/dist/artplayer.js','ArtPlayer').then(function(){return true;}).catch(function(error){return error;}),
+  loadDependency('https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js','hls.js').then(function(){return true;}).catch(function(error){return error;})
+]);
+if(dependencyResults[0]!==true){var artError=dependencyResults[0];status('ArtPlayer failed to load · '+artError.message,'bad');log(artError.message);return;}
+if(dependencyResults[1]===true){log('hls.js loaded.');}else{log('hls.js unavailable · native HLS fallback will be used · '+dependencyResults[1].message);}
+// Unified local Yozora runtime · engine source lives in this repository.
+var sdkBase='';
+try{await loadDependency('packages/yozora-playback/src/core/hls-engine.js','Yozora HLS core');await loadDependency('packages/yozora-playback/src/yozora-playback.js','Yozora Playback SDK');await loadDependency('packages/yozora-playback/src/provider-health.js','Yozora Provider Health');await loadDependency('packages/yozora-playback/src/provider-capabilities.js','Yozora Provider Capabilities');await loadDependency('packages/yozora-playback/src/source-health.js','Yozora Source Health');await loadDependency('packages/yozora-playback/src/yozora-stream.js','Yozora Stream Orchestrator');}catch(error){status('Unified playback package failed to load · '+error.message,'bad');log(error.message);return;}
+var WORKER=window.TSUKIRO_YOZORA_CONFIG.worker.baseUrl;
+var PROXY_BASE=WORKER+(window.TSUKIRO_YOZORA_CONFIG.worker.proxyPath||'/proxy/stream');
+var params=new URLSearchParams(location.search);
+var title=params.get('title')||'Unknown anime',episode=Number(params.get('episode'))||1,season=Number(params.get('season'))||1,episodeName=params.get('name')||('Episode '+episode),tmdbId=params.get('tmdbId')||'',poster=params.get('poster')||'',directAniListId=Number(params.get('anilistId'))||0,directMalId=Number(params.get('malId'))||0;
+var progressKey="tsukiro_continue_watching_v1",progressId=(tmdbId||title.toLowerCase().replace(/[^a-z0-9]+/g,"-"))+"_"+season+"_"+episode;
+$('status').textContent='Initializing player…';
+function readProgress(){try{var a=JSON.parse(localStorage.getItem(progressKey)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
+function savedProgress(){return readProgress().find(function(x){return x.key===progressId;})||null}
+var resumeEntry=savedProgress(),resumeAt=resumeEntry&&resumeEntry.position>5?Number(resumeEntry.position):0,lastSavedAt=0;
+function saveProgress(){var v=player&&player.getVideo?player.getVideo():null;if(!v)return;if(resumeAt>0&&!resumeRestored)return;var position=Number(v.currentTime)||0,duration=Number(v.duration)||0;if(!duration||!isFinite(duration)||position<1)return;var list=readProgress().filter(function(x){return x.key!==progressId;});if(position/duration>=0.92){try{localStorage.setItem(progressKey,JSON.stringify(list))}catch(e){}return}list.unshift({key:progressId,tmdbId:tmdbId,title:title,season:season,episode:episode,episodeName:episodeName,poster:poster,position:Math.floor(position),duration:Math.floor(duration),updatedAt:Date.now()});try{localStorage.setItem(progressKey,JSON.stringify(list.slice(0,20)))}catch(e){}}
+function formatTime(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));var h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return h?h+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"):m+":"+String(s).padStart(2,"0")}
+var selected=null,player=null,stream=null,mode='sub',lookupSeq=0,resumeRestored=resumeAt<=0;
+$('episodeTitle').textContent=episodeName;
+$('seriesTitle').textContent=title+' · Season '+season+' · Episode '+episode;
+$('search').value=title;
+function status(message,kind){$('status').textContent=message;$('status').className='status '+(kind||'');}
+
+async function checkWorker(){
+ try{
+  var response=await fetch(WORKER+'/health',{mode:'cors',credentials:'omit',cache:'no-store'});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  var data=await response.json();
+  if(data.status!=='ok')throw new Error('unexpected health response');
+  log('Worker reachable · '+data.status+' · '+(data.service||'Yozora HLS Proxy Worker'));
+  return data;
+ }catch(error){
+  log('Worker health check failed · '+error.message);
+  return null;
+ }
+}
+
+var logPaused=false;function log(message){if(logPaused)return;var t=new Date().toLocaleTimeString();$('log').textContent=(t+'  '+message+'\n'+$('log').textContent).slice(0,12000);}log('Continue Watching lookup · '+progressId+' · '+(resumeEntry?'saved position '+formatTime(resumeAt):'no saved position found'));
+var timing={attemptStarted:0,sourceAt:0,metadataReady:false,firstFrame:false,searchStarted:0,searchReported:false};
+function elapsed(start){return start?Math.max(0,Date.now()-start):0;}
+function timingLog(label,start){if(start)log('TIMING · '+label+' · '+elapsed(start)+' ms');}
+function beginPlaybackTiming(label){timing.attemptStarted=Date.now();timing.sourceAt=0;timing.metadataReady=false;timing.firstFrame=false;log('TIMING · playback attempt started · '+label);}
+function markFirstFrame(){if(timing.firstFrame)return;timing.firstFrame=true;timingLog('source returned → first frame',timing.sourceAt||timing.attemptStarted);timingLog('playback attempt → first frame',timing.attemptStarted);}
+
+function escapeHtml(s){return String(s||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function renderTitleResults(items){
+  $('results').innerHTML=(items||[]).map(function(x,i){var meta=x.id?'AniList '+x.id:(x.provider||'Provider')+' title match';if(x.malId)meta+=' · MAL '+x.malId;return '<button class="result" type="button" data-result="'+i+'"><span><strong>'+escapeHtml(x.title)+'</strong><small>'+escapeHtml(meta)+'</small></span><span>Choose ›</span></button>';}).join('');
+  $('results').querySelectorAll('[data-result]').forEach(function(button){button.addEventListener('click',function(){choose(items[Number(button.dataset.result)]);});});
+}
+function choose(item){
+  if(!stream)return;
+  try{stream.select(item);resolve();}
+  catch(error){status(error.message,'bad');log('Selection error · '+error.message);}
+}
+function searchTitles(query,auto){
+  if(!stream)return Promise.resolve({error:new Error('Shared stream orchestrator is not ready.')});
+  timing.searchStarted=Date.now();timing.searchReported=false;log('TIMING · title discovery started · '+query);
+  return stream.search(query,{autoSelect:!!auto}).then(function(result){
+    if(!timing.searchReported){timing.searchReported=true;timingLog('title discovery → first returned result',timing.searchStarted);}
+    if(result&&result.selected){selected=result.selected;resolve();}
+    return result;
+  });
+}
+function searchMegaPlayDirect(){
+  var query=String($('search').value||title||'').trim();
+  if(!stream){status('Shared stream orchestrator is not ready.','bad');return;}
+  if(!query){status('Enter a title to try MegaPlay directly.','bad');return;}
+  try{
+    stream.select({id:0,malId:0,title:query,provider:'MegaPlay title lookup'});
+    selected=stream.selected;mode='sub';stream.setMode(mode);
+    $('sub').disabled=false;$('dub').disabled=false;
+    $('matchNote').textContent='Direct title lookup · '+query+' · no catalogue identity required.';
+    $('discoveryNote').textContent='Sending title text directly to MegaPlay. Xanime and AnimeParadise remain fallback providers if MegaPlay cannot resolve it.';
+    log('Manual MegaPlay title lookup · '+query+' · bypassing title discovery results.');
+    resolve();
+  }catch(error){status(error.message,'bad');log('Direct MegaPlay lookup error · '+error.message);}
+}
+function resolve(){
+  if(!stream||!selected){status('Search and select a valid anime title first.','bad');return Promise.resolve();}
+  beginPlaybackTiming(selected.title+' · '+mode);
+  stream.setMode(mode);
+  return stream.resolve();
+}
+function resolveAlternate(){
+  if(!stream||!selected){status('Select a valid anime title before trying the next provider.','bad');return Promise.resolve();}
+  beginPlaybackTiming(selected.title+' · alternate provider');
+  stream.setMode(mode);
+  log('Manual fallback requested · moving to the next provider in the configured order.');
+  return stream.resolveAlternate();
+}
+
+function updateLevels(levels){var q=$('quality');q.innerHTML='<option value="-1">Auto</option>';(levels||[]).forEach(function(x,i){var o=document.createElement('option');o.value=String(i);o.textContent=(x.height?x.height+'p':Math.round((x.bitrate||0)/1000)+' kbps');q.appendChild(o);});}
+function updateTracks(data){var a=$('audio'),s=$('subtitles');a.innerHTML='<option value="-1">Default</option>';s.innerHTML='<option value="-1">Off</option>';
+ (data.audio||[]).forEach(function(x){var o=document.createElement('option');o.value=String(x.index);o.textContent=x.name||x.lang||('Audio '+(x.index+1));a.appendChild(o);});
+ (data.subtitles||[]).forEach(function(x){var o=document.createElement('option');o.value=x.key||('hls:'+x.index);o.textContent=x.name||x.lang||('Subtitle '+(x.index+1));s.appendChild(o);});
+ s.disabled=!(data.subtitles||[]).length;
+ log('Subtitle tracks available · '+(data.subtitles||[]).map(function(x){return x.name||x.lang||x.key;}).join(', '));
+}
+if(typeof window.YozoraPlayback!=='function'){status('Shared playback SDK failed to load. Refresh this page and check the script requests.','bad');log('Startup error · window.YozoraPlayback is unavailable.');return;}
+player=new window.YozoraPlayback({container:$('art'),proxyBase:PROXY_BASE,artplayerOptions:{
+  theme:'#d9d9d4',autoplay:true,muted:true,playsInline:true,setting:true,playbackRate:true,aspectRatio:true,
+  pip:false,gesture:false,fullscreen:true,fullscreenWeb:true,miniProgressBar:true,mutex:true,lock:true,
+  fastForward:true,autoOrientation:true,hotkey:true,moreVideoAttr:{playsInline:true,preload:'metadata'},
+  layers:[
+    {name:'dawn-title',html:'<span class="d-ttl"></span>',style:{position:'absolute',left:'14px',top:'10px',color:'#fff',fontSize:'12px',fontWeight:'600',textShadow:'0 1px 6px #0008',pointerEvents:'none'}},
+    {name:'dawn-skipintro',html:'<button class="d-skip" type="button">Skip Intro ›</button>',style:{position:'absolute',right:'12px',bottom:'64px'},click:function(){var v=player&&player.getVideo();if(v)v.currentTime=Math.min(Number(v.duration)||90,90);}}
+  ],
+  controls:[
+    {name:'dawn-clock',position:'top',index:1,html:'00:00',mounted:function(el){var update=function(){var v=player&&player.getVideo();if(!v)return;var t=Math.floor(v.currentTime||0),d=Math.floor(v.duration||0),fmt=function(n){return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};el.textContent=(isFinite(d)&&d>0)?fmt(t)+' / '+fmt(d):'LIVE';};setTimeout(function(){var v=player&&player.getVideo();if(v)['timeupdate','loadedmetadata','durationchange','seeking'].forEach(function(n){v.addEventListener(n,update)});update();},0);}},
+    {name:'dawn-cc',position:'right',index:5,html:'<b style="border:1.5px solid;border-radius:3px;padding:0 2px;font-size:9px;line-height:12px">CC</b>',tooltip:'Captions on/off',click:function(){var v=player&&player.getVideo();if(!v)return;var tracks=[].slice.call(v.textTracks||[]).filter(function(t){return t.kind==='captions'||t.kind==='subtitles'});if(!tracks.length){var a=player.getPlayer();if(a&&a.notice)a.notice.show='No browser text tracks available';return;}var active=tracks.some(function(t){return t.mode==='showing'});tracks.forEach(function(t){t.mode=active?'disabled':'showing'});var a=player.getPlayer();if(a&&a.notice)a.notice.show='Captions '+(active?'off':'on');}}
+  ]
+},injectStyles:true,onState:function(message,kind){if(message)log(message);},onEvent:function(type,data){if(type==='resume-pending')log('Resume waiting for seekable media · target '+formatTime(data.target)+' · trigger '+data.trigger+' · seekable '+JSON.stringify(data.seekable||[]));if(type==='resume-seek-attempt')log('Resume seek attempt · target '+formatTime(data.target)+' · actual '+formatTime(data.actual)+' · seeking '+data.seeking+' · trigger '+data.trigger);if(type==='resume-applied'){resumeRestored=true;log('Resume position restored · '+formatTime(data.actual)+' · target '+formatTime(data.target));}if(type==='resume-failed')log('Resume position could not be applied · target '+formatTime(data.target)+' · actual '+formatTime(data.actual)+' · playback will start from current position.');if(type==='native-phase-timing'&&data&&data.event==='loadeddata'&&window.performance&&performance.getEntriesByType){var mediaEntries=performance.getEntriesByType('resource').filter(function(entry){return entry.name.indexOf(PROXY_BASE)===0;});if(mediaEntries.length){mediaEntries.slice(-8).forEach(function(entry){var responseStart=entry.responseStart||0,responseEnd=entry.responseEnd||0;log('Native HLS proxy resource · '+Math.round(entry.duration)+' ms total · '+(responseStart?Math.round(responseStart-entry.startTime)+' ms to response headers':'header timing unavailable')+' · '+(responseEnd&&responseStart?Math.round(responseEnd-responseStart)+' ms response transfer':'transfer timing unavailable')+' · '+(entry.transferSize||0)+' bytes reported');});}else{log('Native HLS proxy resource timing · browser did not expose media requests');}}if(['manifest-loading','manifest-loaded','manifest-parsed-timing','level-loaded','fragment-loading','fragment-loaded','native-source-assigned','media-attached','native-phase-timing'].indexOf(type)!==-1){var timingDetails=data||{};log('TIMING · '+type+' · '+(timingDetails.elapsedMs==null?'':timingDetails.elapsedMs+' ms')+(timingDetails.sn!=null?' · fragment '+timingDetails.sn:'')+(timingDetails.type?' · '+timingDetails.type:'')+(timingDetails.event?' · '+timingDetails.event:'')+(timingDetails.sincePreviousMs!=null?' · +'+timingDetails.sincePreviousMs+' ms since '+timingDetails.previousEvent:''));}if(type==='hls-error'){var response=data.response||{},frag=data.frag||{};log('HLS '+(data.fatal?'fatal':'nonfatal')+' · '+(data.details||data.type||'unknown')+' · HTTP '+(response.code||response.status||'unknown')+' · '+(data.url||frag.url||'URL unavailable'));if(frag.sn!==null&&frag.sn!==undefined)log('Fragment · sequence '+frag.sn+' · level '+frag.level+' · type '+(frag.type||'unknown'));if(data.details==='bufferFullError'){var v=data.video||{},ranges=(v.buffered||[]).map(function(r){return r.start+'–'+r.end;}).join(', ')||'none';log('Buffer snapshot · time '+(v.currentTime==null?'?':v.currentTime)+'s · ahead '+(v.bufferAheadSeconds==null?'?':v.bufferAheadSeconds)+'s · end '+(v.bufferedEnd==null?'?':v.bufferedEnd)+'s · readyState '+(v.readyState==null?'?':v.readyState)+' · buffered '+ranges);var diagnostic=[];if(data.reason)diagnostic.push('reason '+data.reason);if(data.errorMessage)diagnostic.push('error '+data.errorMessage);if(data.sourceBufferName)diagnostic.push('buffer '+data.sourceBufferName);if(data.mimeType)diagnostic.push('mime '+data.mimeType);if(data.bufferLen!=null)diagnostic.push('bufferLen '+data.bufferLen);if(data.appendError)diagnostic.push('appendError '+data.appendError);if(data.errorAction)diagnostic.push('action '+JSON.stringify(data.errorAction));if(diagnostic.length)log('HLS buffer detail · '+diagnostic.join(' · '));}if(response.text)log('Fragment response · '+String(response.text).slice(0,350));}if(type==='fragment-loaded'&&data.stats){var fragmentStats=data.stats,fragmentMs=fragmentStats.trequest&&fragmentStats.tload?Math.max(0,fragmentStats.tload-fragmentStats.trequest):null;log('HLS fragment transfer · '+(fragmentMs==null?'duration unavailable':fragmentMs+' ms')+' · '+(fragmentStats.loaded==null?'?':fragmentStats.loaded)+' bytes'+(fragmentStats.tfirst&&fragmentStats.trequest?' · first byte '+Math.max(0,fragmentStats.tfirst-fragmentStats.trequest)+' ms':''));}if(type==='native-media'){var ranges=(data.buffered||[]).map(function(r){return r.start+'–'+r.end;}).join(', ')||'none';var err=data.error?' · media error '+data.error.code+(data.error.message?' · '+data.error.message:''):'';log('Native HLS '+data.event+' · '+(data.elapsedMs==null?'':data.elapsedMs+' ms from engine load · ')+'time '+data.currentTime+'s · ahead '+(data.bufferAheadSeconds==null?'?':data.bufferAheadSeconds)+'s · readyState '+data.readyState+' · networkState '+data.networkState+' · buffered '+ranges+err);} if(type==='native-stall-start')log('Native HLS stall started · time '+data.currentTime+'s · buffer ahead '+data.bufferAheadSeconds+'s');if(type==='native-stall-sustained')log('Native HLS sustained stall · '+Math.round(data.stallDurationMs/1000)+'s · time '+data.currentTime+'s · buffer ahead '+data.bufferAheadSeconds+'s');if(type==='native-stall-recovered')log('Native HLS stall recovered · '+(data.stallDurationMs/1000).toFixed(1)+'s · sustained '+(data.sustained?'yes':'no'));if(type==='hls-capability')log('HLS capability · '+JSON.stringify(data));if(type==='engine')log('Playback engine: '+data.name);if(type==='source-failover')log('Trying backup source '+data.index+'/'+data.total);if(type==='playback-started'&&stream&&stream.reportPlaybackSuccess)stream.reportPlaybackSuccess(stream.getCurrentProvider());if(type==='failover-exhausted'){if(stream&&stream.reportPlaybackFailure)stream.reportPlaybackFailure(stream.getCurrentProvider(),new Error('Playback sources exhausted'));log('Current provider playback failed · trying next provider.');if(stream&&typeof stream.resolveNextProvider==='function'){stream.resolveNextProvider('previous provider playback failed').then(function(result){if(result&&result.error)status('All providers failed.','bad');}).catch(function(error){log('Provider failover error · '+error.message);});}else status('All available sources failed.','bad');}if(type==='external-subtitle-error')log('External subtitle failed to load · '+(data.label||'unknown language')+' · '+(data.url||'URL unavailable'));if(type==='external-subtitle-loaded')log('External subtitle loaded · '+(data.label||'unknown language'));if(type==='external-subtitle-probe')log('Subtitle URL response · '+(data.label||'unknown language')+' · HTTP '+data.status+' · '+(data.contentType||'unknown content type'));if(type==='external-subtitle-probe-error')log('Subtitle URL probe failed · '+(data.label||'unknown language')+' · '+(data.message||'network error'));if(type==='subtitle-selection'){log('Subtitle selection requested · '+(data.label||data.kind||'track')+(data.trackIndex!==undefined?' · track '+data.trackIndex:''));}if(type==='subtitle-track-switched'){if(Number(data.id)<0){log('HLS subtitles disabled · external subtitle mode or Off.');}else{var switchedName=data.name||data.lang||('Track '+data.id);log('HLS subtitle track switched · '+switchedName+' · track '+data.id);$('subtitles').value='hls:'+data.id;status('HLS subtitle track selected · '+switchedName,'good');}}if(type==='subtitle-track-loaded'){log('HLS subtitle track loaded · track '+data.id);}if(type==='subtitle-selection-error'){var subtitleError='Subtitle selection failed · '+(data.reason||'unknown reason');log(subtitleError);status(subtitleError,'bad');}if(type==='manifest-failed'){var response=data.response||{},detail=response.data||response.text||response.responseText||'';if(typeof detail!=='string'){try{detail=JSON.stringify(detail);}catch(e){detail='';}}log('Manifest diagnostic · '+JSON.stringify({status:data.status,details:data.details,response:response}).slice(0,1400));if(detail){var diagnostic;try{diagnostic=JSON.parse(detail);}catch(e){diagnostic=null;}if(diagnostic&&diagnostic.upstreamBodyPreview){log('Upstream CDN · HTTP '+(diagnostic.status||data.status||'')+' · '+(diagnostic.upstreamHost||'unknown host'));log('CDN response · '+String(diagnostic.upstreamBodyPreview).replace(/\\s+/g,' ').slice(0,420));}else{log('Upstream response · '+String(detail).replace(/\\s+/g,' ').slice(0,420));}}}},onLevels:updateLevels,onTracks:updateTracks});
+player.mount($('art'));
+var dawnArt=player.getPlayer();
+if(dawnArt&&dawnArt.layers&&dawnArt.layers['dawn-title']){var dawnTitle=dawnArt.layers['dawn-title'].querySelector('.d-ttl');if(dawnTitle)dawnTitle.textContent=episodeName+' · '+title;}
+var video=player.getVideo();
+if(video){
+  var skipLayer=dawnArt&&dawnArt.layers&&dawnArt.layers['dawn-skipintro'];
+  var skipButton=skipLayer&&skipLayer.querySelector('.d-skip');
+  var updateSkip=function(){if(skipButton){var t=Number(video.currentTime)||0;skipButton.style.display=t>5&&t<90?'block':'none';}};
+  video.addEventListener('timeupdate',updateSkip);video.addEventListener('loadedmetadata',updateSkip);
+}if(video){video.addEventListener('loadedmetadata',function(){if(!timing.metadataReady){timing.metadataReady=true;timingLog('source returned → media metadata ready',timing.sourceAt||timing.attemptStarted);}});video.addEventListener('canplay',function(){if(!timing.metadataReady){timing.metadataReady=true;timingLog('source returned → can play',timing.sourceAt||timing.attemptStarted);}});video.addEventListener('playing',function(){timingLog('source returned → playing event',timing.sourceAt||timing.attemptStarted);if(typeof video.requestVideoFrameCallback==='function'&&!timing.firstFrame){video.requestVideoFrameCallback(function(){markFirstFrame();});}else{markFirstFrame();}});video.addEventListener('timeupdate',function(){if(Date.now()-lastSavedAt>5000){lastSavedAt=Date.now();saveProgress();}});}else{log('Progress tracking unavailable · SDK video element not found.');}
+
+stream=new window.YozoraStreamOrchestrator({workerBase:WORKER,episode:episode,mode:mode,resumeAt:resumeAt,sessionKey:'tsukiro_playback_session_v1_'+progressId,sessionTtlMs:6*60*60*1000,restoreSession:true,onState:function(message,kind){status(message,kind);},onLog:function(message){log(message);},onResults:function(items){renderTitleResults(items);},onSelected:function(item){selected=item;title=item.title;progressId=(tmdbId||title.toLowerCase().replace(/[^a-z0-9]+/g,"-"))+"_"+season+"_"+episode;resumeEntry=savedProgress();resumeAt=resumeEntry&&resumeEntry.position>5?Number(resumeEntry.position):0;resumeRestored=resumeAt<=0;stream.resumeAt=resumeAt;log('Continue Watching match · '+progressId+' · '+(resumeAt>0?'saved position '+formatTime(resumeAt):'no saved position found'));$('search').value=item.title;$('sub').disabled=false;$('dub').disabled=false;var identity=item.id?'AniList '+item.id:(item.provider||'Provider')+' title match';$('matchNote').textContent='Title match: '+item.title+' · '+identity+(item.path?' · '+item.path:'');$('discoveryNote').textContent='Title discovery complete · matching sources are separate from playback-provider order.';$('seriesTitle').textContent=title+' · Season '+season+' · Episode '+episode;},onSources:function(sources,detail){timing.sourceAt=Date.now();timingLog(detail.provider+' request → source returned',timing.attemptStarted);log('TIMING · source returned · '+detail.provider);log('Applying resume target · '+formatTime(detail.resumeAt)+' · '+(detail.restored?'saved session':'fresh provider resolution'));player.load(sources,{startTime:detail.resumeAt});$('empty').style.display='none';$('sources').innerHTML=sources.map(function(source,i){var label=detail.provider+' source '+(i+1);try{label=new URL(source.url).hostname;}catch(error){}return '<button type="button" data-source="'+i+'">'+escapeHtml(label)+'</button>';}).join('');$('sources').querySelectorAll('[data-source]').forEach(function(button){button.addEventListener('click',function(){player.load(sources[Number(button.dataset.source)],{startTime:detail.resumeAt});});});$('matchNote').textContent='Now playing: '+detail.provider+' · '+sources.length+' source(s) · '+detail.selected.title;$('discoveryNote').textContent='Playback order: MegaPlay → Xanime → AnimeParadise. The active source above confirms which provider supplied this stream.';log('Active playback provider · '+detail.provider+' · episode '+episode+' · '+sources.length+' source(s).');},onError:function(error){log('Stream orchestration error · '+error.message);}});
+
+var originalRequestJson=stream.requestJson;stream.requestJson=function(path,label,timeout){var isMega=String(path||'').indexOf('/provider/megaplay?')===0;var requestStarted=isMega?Date.now():0;if(isMega)log('TIMING · MegaPlay request started');return originalRequestJson.call(this,path,label,timeout).then(function(result){if(isMega)timingLog('MegaPlay request → response',requestStarted);return result;},function(error){if(isMega)timingLog('MegaPlay request → error',requestStarted);throw error;});};
+window.addEventListener("pagehide",saveProgress);
+document.addEventListener("visibilitychange",function(){if(document.hidden)saveProgress();});
+$('pauseLog').addEventListener('click',function(){logPaused=!logPaused;this.textContent=logPaused?'Resume log':'Pause log';$('logStatus').textContent=logPaused?'Log paused · playback continues normally.':'Live diagnostics · newest messages appear first.';});
+$('copyLog').addEventListener('click',async function(){var content=$('log').textContent||'No diagnostic messages captured.';try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(content);}else{var area=document.createElement('textarea');area.value=content;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.focus();area.select();var ok=document.execCommand('copy');area.remove();if(!ok)throw new Error('Clipboard permission unavailable');}$('logStatus').textContent='Complete visible log copied. Paste it into this chat.';}catch(error){$('logStatus').textContent='Copy blocked by browser. Long-press the log text and choose Select all, then Copy.';}});
+$('quality').addEventListener('change',function(){player.setQuality(Number(this.value));});
+$('audio').addEventListener('change',function(){player.setAudioTrack(Number(this.value));});
+$('subtitles').addEventListener('change',function(){var option=this.options[this.selectedIndex];var label=option?option.textContent:this.value;player.setSubtitleTrack(this.value);log('Subtitle selection requested from page control · '+label+' · '+this.value);status(this.value==='-1'?'Subtitles turned off · waiting for player confirmation.':'Applying subtitle track · '+label,'');});
+$('speed').addEventListener('change',function(){ player.getVideo().playbackRate=Number(this.value);});
+$('sub').disabled=true;$('dub').disabled=true;
+$('sub').addEventListener('click',function(){if(!selected){status('Title search has not completed. Retry the title search first.','bad');return;}mode='sub';resolve();});
+$('dub').addEventListener('click',function(){if(!selected){status('Title search has not completed. Retry the title search first.','bad');return;}mode='dub';resolve();});
+$('retry').addEventListener('click',function(){if(selected)resolve();else searchTitles($('search').value||title,false);});
+$('alternate').addEventListener('click',function(){resolveAlternate();});
+$('searchBtn').addEventListener('click',function(){searchTitles($('search').value,false);});
+ $('directMegaPlay').addEventListener('click',searchMegaPlayDirect);
+$('search').addEventListener('keydown',function(e){if(e.key==='Enter')searchTitles(this.value,false);});
+function continueAutomaticPlayback(found){if(selected)return found;var matches=found&&Array.isArray(found.results)?found.results:[];var top=matches[0],second=matches[1];var score=Number(top&&top.score)||0;var gap=second?score-(Number(second.score)||0):Infinity;if(top&&score>=84&&gap>=12){log('Automatic title selection · '+top.title+' · score '+score+' · confidence gap '+(gap===Infinity?'unique':gap)+'.');choose(top);return found;}log('No safe unique catalogue identity · falling back to automatic MegaPlay title lookup.');searchMegaPlayDirect();return found;}
+checkWorker();stream.restoreSession().then(function(result){if(result&&result.restored){mode=stream.mode;log('Session restore complete · skipped title discovery.');return;}if(directAniListId||directMalId){stream.select({id:directAniListId,malId:directMalId,title:title,provider:'Tsukiro identity'});selected=stream.selected;log('Direct title identity · '+(directAniListId?'AniList '+directAniListId:'')+(directMalId?' · MAL '+directMalId:'')+' · skipping redundant discovery.');return resolve();}log('No reusable playback session · starting normal title discovery.');return searchTitles(title,true).then(continueAutomaticPlayback);}).catch(function(error){log('Session restore failed · '+error.message+' · starting normal title discovery.');return searchTitles(title,true).then(continueAutomaticPlayback);});
+})();
+});
 </script>
 </body></html>
