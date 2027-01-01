@@ -228,3 +228,8 @@ Acceptance coverage exercises the Runtime navigation request through the adapter
 ## Episode-switch title continuity regression — 2027-01-01
 
 The host adapter initializes its discovery-selection state only from a real catalogue title; the fixture now falls back to its known Frieren test route whenever the URL has no `title` parameter, including URLs containing unrelated query parameters. On episode changes, the adapter carries the selected discovery title into the new Runtime context before restoring and resolving the selected result. If no title has ever been selected, navigation is rejected before `updateContext()` so the currently playing episode is not torn down. Regression tests cover selected-title restoration and the no-title non-destructive failure path.
+
+
+## Episode discovery serialization follow-up — 2027-01-01
+
+Runtime `updateContext()` rebuilds the player/stream and its default lifecycle also starts a Watch UI auto-search. The host adapter separately restores the selected discovery title so it can await the result, select the exact title, and resolve the destination episode. Running both searches concurrently can race and leave the new episode in a loading state. During the synchronous context rebuild, the adapter now temporarily suppresses Runtime auto-search, restores the original setting immediately afterward, then performs exactly one awaited search and resolves the normalized exact-title match. A regression test verifies auto-search suppression/restoration and the single-search handoff. Title comparison normalizes case and punctuation while still requiring an exact normalized title match.
