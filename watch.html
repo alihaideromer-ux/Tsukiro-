@@ -790,7 +790,7 @@ function tmdb(p){
  }
  return run();
 }
-function normTitle(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim()}
+function normTitle(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim()}
 function findTv(){
  return tmdb("/search/tv?query="+encodeURIComponent(TMDB_SHOW)).then(function(j){
   var results=Array.isArray(j.results)?j.results:[];
