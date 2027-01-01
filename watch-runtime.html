@@ -266,7 +266,8 @@ fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json',{cache:'no-store',credenti
       return Promise.resolve({season:route.season,episode:targetEpisode,episodeCount:route.episodeCount,episodeName:'Episode '+targetEpisode});
     },
     onNavigate:function(data,route,context){
-      persistFixtureRoute(route);
+      persistWatchRoute(route);
+      if(routeLabel)routeLabel.textContent=(route.title||'Anime')+' · Season '+route.season+' · Episode '+route.episode;
       log('HOST CATALOGUE NAVIGATION APPLIED · '+JSON.stringify({direction:data.direction,season:route.season,episode:route.episode,episodeId:context.media.episodeId}));
       status.textContent='Tsukiro supplied episode '+route.episode+'; Yozora Runtime context updated without reloading the host page.';
       log('HOST CONTEXT UPDATED · '+JSON.stringify({media:context.media,episodeCount:route.episodeCount}));
