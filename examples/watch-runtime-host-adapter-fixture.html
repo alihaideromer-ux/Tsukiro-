@@ -92,6 +92,43 @@ function persistFixtureRoute(route){
   }
   log('FIXTURE ROUTE SAVED · '+search);
 }
+function normalizeFixtureTitle(value){return String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,'');}
+function autoStartTitlePage(instance){
+  if(fixtureEntryParams.get('source')!=='title-page')return Promise.resolve(null);
+  var title=String(fixtureEntryParams.get('title')||'').trim();
+  var runtime=instance&&instance.runtime;
+  if(!title||!runtime||typeof runtime.search!=='function'||typeof runtime.selectResult!=='function'||typeof runtime.resolve!=='function'){
+    log('AUTO-START UNAVAILABLE · title or Runtime discovery controls missing');
+    return Promise.resolve(null);
+  }
+  status.textContent='Title received from Tsukiro. Finding the exact Yozora title…';
+  log('AUTO-START · searching handed-off title · '+title);
+  return Promise.resolve(runtime.search(title)).then(function(result){
+    var results=result&&Array.isArray(result.results)?result.results:(typeof runtime.getDiscoveryResults==='function'?runtime.getDiscoveryResults():[]);
+    var wanted=normalizeFixtureTitle(title),match=-1;
+    for(var i=0;i<results.length;i++){
+      if(normalizeFixtureTitle(results[i].title)===wanted){match=Number(results[i].index);break;}
+    }
+    if(match<0){
+      log('AUTO-START STOPPED · no exact title match · '+JSON.stringify({title:title,resultCount:results.length}));
+      status.textContent='Title received, but Yozora did not return an exact match. Choose the correct title manually.';
+      return null;
+    }
+    runtime.selectResult(match);
+    log('AUTO-START · exact title selected · '+title);
+    status.textContent='Title selected. Resolving the episode automatically…';
+    return Promise.resolve(runtime.resolve()).then(function(resolved){
+      log('AUTO-START RESOLVE · '+JSON.stringify({title:title,episode:fixtureEntryParams.get('episode'),resolved:!!resolved}));
+      if(resolved)status.textContent='Title and episode resolved from the Tsukiro Watch action. Playback is starting.';
+      else status.textContent='Title selected, but the episode did not resolve. Check provider diagnostics.';
+      return resolved;
+    });
+  }).catch(function(error){
+    log('AUTO-START ERROR · '+(error&&error.message||String(error)));
+    status.textContent='Automatic title start failed · '+(error&&error.message||String(error));
+    return null;
+  });
+}
 function fail(error){
   status.setAttribute('data-state','error');
   status.textContent='Host adapter fixture failed: '+(error&&error.message||String(error));
@@ -146,6 +183,7 @@ fetch(DISTRIBUTION+'/bootstrap/loader-integrity.json',{cache:'no-store',credenti
   renderRuntimeVersion(runtimeInfo);
   log('HOST CONTEXT · '+JSON.stringify({media:host.context.media,episodeCount:host.route.episodeCount}));
   log('HOST MOUNTED · '+JSON.stringify(runtimeInfo));
+  return autoStartTitlePage(host);
 })
 .catch(fail);
 window.addEventListener('pagehide',function(){if(host)host.destroy();});
