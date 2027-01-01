@@ -32,8 +32,9 @@
 (function(){
 'use strict';
 var IS_PREVIEW=/\.tsukiro-pr-preview\.pages\.dev$/i.test(location.hostname);
-var CHANNEL=IS_PREVIEW?'staging':'stable';
-var DISTRIBUTION=IS_PREVIEW?'https://yozora-watch-runtime-staging.alihaideromer.workers.dev':'https://yozora-watch-runtime.alihaideromer.workers.dev';
+var requestedChannel=fixtureEntryParams.get('watchRuntimeChannel');
+var CHANNEL=IS_PREVIEW&&requestedChannel!=='stable'?'staging':'stable';
+var DISTRIBUTION=CHANNEL==='staging'?'https://yozora-watch-runtime-staging.alihaideromer.workers.dev':'https://yozora-watch-runtime.alihaideromer.workers.dev';
 var status=document.getElementById('fixture-status');
 var events=document.getElementById('fixture-events');
 var target=document.getElementById('yozora-watch-root');
@@ -82,6 +83,7 @@ function persistWatchRoute(route){
   if(route.mode==='dub')params.set('mode','dub');
   if(fixtureEntryParams.get('source')==='title-page')params.set('source','title-page');
   if(fixtureEntryParams.get('watchRuntimeHostAdapter')==='1')params.set('watchRuntimeHostAdapter','1');
+  if(fixtureEntryParams.get('watchRuntimeChannel')==='stable')params.set('watchRuntimeChannel','stable');
   var search='?'+params.toString();
   if(window.history&&typeof window.history.replaceState==='function'){
     window.history.replaceState({fixture:true},'',location.pathname+search+location.hash);
