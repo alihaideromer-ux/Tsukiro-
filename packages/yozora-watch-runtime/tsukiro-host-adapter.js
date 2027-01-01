@@ -151,6 +151,8 @@ function mount(options){
   }
   function handleEvent(event){
     if(!event||event.eventVersion!==1||destroyed)return;
+    if(event.media&&event.media.seriesId&&event.media.seriesId!==context.media.seriesId)return;
+    if(event.media&&event.media.episodeId&&event.media.episodeId!==context.media.episodeId)return;
     if(event.type==='discovery.selected'&&event.data&&event.data.title){
       route.title=text(event.data.title);
       var nextKey=progressKey(route);
