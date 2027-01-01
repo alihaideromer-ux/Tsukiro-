@@ -130,10 +130,36 @@ function autoStartTitlePage(instance){
     log('AUTO-START UNAVAILABLE · title or Runtime discovery controls missing');
     return Promise.resolve(null);
   }
+  var anilistId=Number(fixtureEntryParams.get('anilistId'))||0;
+  var malId=Number(fixtureEntryParams.get('malId'))||0;
+  // Tsukiro already hands off the canonical AniList/MAL identity. Mirror the Lab's
+  // fast path: select that identity directly, then resolve providers. Do not run a
+  // second title-discovery pass before playback when the identity is already known.
+  if(anilistId&&runtime.stream&&typeof runtime.stream.select==='function'){
+    var directItem={title:title,id:anilistId,malId:malId,provider:'AniList'};
+    var selectedTitle=title;
+    var resumeAt=typeof instance.prepareResumeForTitle==='function'?instance.prepareResumeForTitle(selectedTitle):0;
+    status.textContent=resumeAt>0?'Known title identity found. Restoring saved position and resolving providers…':'Known AniList identity received. Resolving providers directly…';
+    log('AUTO-START FAST PATH · using handed-off AniList identity without title discovery · '+JSON.stringify({title:title,anilistId:anilistId,malId:malId,episode:fixtureEntryParams.get('episode'),resumeAt:resumeAt}));
+    try{
+      runtime.stream.select(directItem);
+      runtime.selected=runtime.stream.selected||directItem;
+    }catch(selectionError){
+      log('AUTO-START FAST PATH FAILED · '+(selectionError&&selectionError.message||String(selectionError))+' · falling back to Runtime title discovery');
+    }
+    if(runtime.selected&&Number(runtime.selected.id)===anilistId){
+      log('AUTO-START · canonical AniList identity applied · '+selectedTitle);
+      return Promise.resolve(runtime.resolve()).then(function(resolved){
+        log('AUTO-START RESOLVE · '+JSON.stringify({title:selectedTitle,episode:fixtureEntryParams.get('episode'),resolved:!!resolved,fastPath:true}));
+        if(resolved)status.textContent='Title identity and episode resolved. Playback is starting.';
+        else status.textContent='Title selected, but episode resolution did not return a source. Check provider diagnostics.';
+        return resolved;
+      });
+    }
+  }
   status.textContent='Title received from Tsukiro. Finding the right Yozora identity…';
-  log('AUTO-START · searching handed-off title with Runtime confidence selection · '+title);
-  // Runtime owns confidence scoring, alias expansion and ambiguity handling.
-  // waitForAll prevents the fixture from treating its first partial result as final.
+  log('AUTO-START · no trusted AniList identity available; using Runtime confidence discovery · '+title);
+  // Name-only handoffs retain the full confidence/alias discovery fallback.
   return Promise.resolve(runtime.search(title,{autoSelect:true,waitForAll:true})).then(function(result){
     // Runtime.search() exposes display-safe results, while the confidence-selected
     // provider identity is retained on runtime.selected and the full raw catalogue
