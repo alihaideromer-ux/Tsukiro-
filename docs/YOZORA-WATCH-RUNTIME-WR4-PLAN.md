@@ -1,6 +1,6 @@
 # WR-4 Implementation Plan — Tsukiro Host Adapter
 
-**Status:** Host audit and WR-4 plan complete; Yozora channel-owned Worker configuration is being implemented in Yozora PR #46; host adapter implementation remains gated on that contract  
+**Status:** Host audit and WR-4 plan complete; isolated host adapter module and tests added; Yozora channel-owned Worker configuration and resume event are in Yozora PR #46; live fixture and watch-page cutover remain gated  
 **Date:** 2027-01-01  
 **Branch:** feat/yozora-watch-runtime-host-adapter-v1  
 **Base:** yozora-watch-runtime-architecture-v1  
@@ -49,13 +49,13 @@ The host must not choose providers, provider order, resolver URLs, individual so
 
 ## Implementation sequence
 
-1. **Host adapter module:** add a standalone classic-script adapter under packages/yozora-watch-runtime/; do not change the active watch.html yet.
+1. **Host adapter module:** added standalone classic-script adapter at packages/yozora-watch-runtime/tsukiro-host-adapter.js; it does not change the active watch.html.
 2. **Route/context mapping:** map existing query parameters into contract version 1 media identity, episode metadata, poster and AniList/MAL/TMDB identities. Preserve the current Continue Watching key semantics.
-3. **Progress adapter:** translate Runtime progress/ended events into the current localStorage record format; retain the 5-second write ceiling, resume guard, 92% completion removal, and maximum 20 records.
+3. **Progress adapter:** implemented translation of Runtime progress/ended events into the current localStorage record format; retains the resume-restoration guard, 92% completion removal, and 20-record cap. Runtime 0.1.1 PR #46 adds the normalized playback.resume-applied event required to release the resume guard.
 4. **Navigation adapter:** translate normalized next/previous requests into validated same-series episode route updates. Do not guess cross-season episode counts; if host catalogue data cannot establish the target, report navigation unavailable.
 5. **Bootstrap:** pin the staging bootstrap SHA-384 in the candidate host configuration, load it once, mount Runtime 0.1.0 through the staging channel, and surface loader/runtime errors.
 6. **Candidate fixture:** add a separate examples/watch-runtime-host-adapter-fixture.html using the same route/context/progress adapter without replacing the live page.
-7. **Tests:** add Node-compatible tests for query parsing, identity stability, progress serialization, resume thresholds, completion cleanup, navigation validation, event privacy and teardown.
+7. **Tests:** added Node-compatible tests for route parsing, stable identities, resume restoration gating, progress persistence, completion cleanup, navigation event dispatch and teardown. CI wiring added for Node 13.14.0 and Node 22.
 8. **Acceptance:** verify in a browser: loader/version panel; title discovery; title match; Sub/Dub; provider resolution; playback; alternate provider; quality/audio/subtitles/speed; resume; progress persistence; completion removal; episode navigation; refresh/re-entry; failure/offline handling; no duplicate mount/listeners.
 9. **Cutover proposal:** only after fixture acceptance, prepare a minimal watch.html shell that loads the adapter. Keep the current page available on a rollback branch/commit until a separately reviewed PR is ready.
 
@@ -102,3 +102,8 @@ This branch may implement and test the isolated adapter and fixture. Do not repl
 ## Cross-repository dependency — 2027-01-01
 
 The host audit found that Runtime 0.1.0 requires workerBase at mount time. The consumer must not supply this infrastructure setting. Yozora PR #46 adds channel-owned Worker configuration, validates the staging/stable endpoint boundary, and prepares Runtime 0.1.1 / loader 1.1.0. WR-4 adapter implementation will use this contract only after the PR's Node 13.14 and Node 22 CI passes and the compatible staging release is published. Until then, the existing Tsukiro watch page and configuration remain unchanged.
+
+
+## Initial adapter implementation — 2027-01-01
+
+Added the isolated host adapter and focused tests without editing watch.html or yozora-config.js. The adapter parses the existing route parameters, derives stable media identities, reads the existing Continue Watching key/schema, supplies only host context to the Runtime loader, handles normalized progress/resume/ended events, and dispatches episode-navigation requests back to the host. The adapter requires a pinned SHA-384 loader configuration and intentionally does not accept workerBase or proxyBase from Tsukiro. Live mounting remains blocked until Yozora PR #46 passes CI, Runtime 0.1.1 is published to staging, and the host config is pinned to that release.
