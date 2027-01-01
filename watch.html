@@ -131,17 +131,6 @@ button.secondary{border:1px solid var(--line);background:#19191e;color:#fff;bord
     if (logNode) logNode.textContent = detail + '\n' + logNode.textContent;
   });
   document.addEventListener('click', function(event){
-    var episodeButton = event.target && event.target.closest ? event.target.closest('#prevEpisode,#nextEpisode') : null;
-    if (episodeButton) {
-      event.preventDefault();
-      var params = new URLSearchParams(location.search);
-      var current = Number(params.get('episode')) || 1;
-      var next = episodeButton.id === 'prevEpisode' ? Math.max(1, current - 1) : current + 1;
-      params.set('episode', String(next));
-      params.set('name', 'Episode ' + next);
-      location.href = 'watch.html?' + params.toString();
-      return;
-    }
     var back = event.target && event.target.closest ? event.target.closest('#back') : null;
     if (back) {
       event.preventDefault();
@@ -153,6 +142,10 @@ button.secondary{border:1px solid var(--line);background:#19191e;color:#fff;bord
     var initialParams = new URLSearchParams(location.search);
     document.getElementById('seasonLabel').textContent = String(Number(initialParams.get('season')) || 1);
     document.getElementById('episodeLabel').textContent = String(Number(initialParams.get('episode')) || 1);
+    var initialEpisode = Number(initialParams.get('episode')) || 1;
+    var initialSeason = Number(initialParams.get('season')) || 1;
+    document.getElementById('seasonLabel').textContent = String(initialSeason);
+    document.getElementById('episodeLabel').textContent = String(initialEpisode);
   } catch (e) {}
 })();
 </script>
