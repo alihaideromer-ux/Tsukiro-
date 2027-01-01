@@ -89,7 +89,7 @@ function validateRuntimeConfig(config){
 }
 function ensureLoader(config){
   if(root.YozoraWatchRuntimeLoader&&typeof root.YozoraWatchRuntimeLoader.mount==='function'){
-    if(root.YozoraWatchRuntimeLoader.version&&root.YozoraWatchRuntimeLoader.version!==config.loaderVersion)return Promise.reject(new Error('Loaded Yozora Runtime Loader version does not match host configuration.'));
+    if(root.YozoraWatchRuntimeLoader.version!==config.loaderVersion)return Promise.reject(new Error('Loaded Yozora Runtime Loader version does not match host configuration.'));
     return Promise.resolve(root.YozoraWatchRuntimeLoader);
   }
   if(loaderPromise)return loaderPromise;
@@ -103,7 +103,7 @@ function ensureLoader(config){
     script.onload=function(){
       var loader=root.YozoraWatchRuntimeLoader;
       if(!loader||typeof loader.mount!=='function'){reject(new Error('Yozora Runtime Loader did not register.'));return;}
-      if(loader.version&&loader.version!==config.loaderVersion){reject(new Error('Loaded Yozora Runtime Loader version does not match host configuration.'));return;}
+      if(loader.version!==config.loaderVersion){reject(new Error('Loaded Yozora Runtime Loader version does not match host configuration.'));return;}
       resolve(loader);
     };
     script.onerror=function(){reject(new Error('Pinned Yozora Runtime Loader failed its integrity or network check.'));};
