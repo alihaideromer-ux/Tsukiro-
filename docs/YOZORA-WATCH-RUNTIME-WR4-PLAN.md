@@ -1,6 +1,6 @@
 # WR-4 Implementation Plan — Tsukiro Host Adapter
 
-**Status:** Isolated host adapter and staging fixture implemented; user-confirmed staging connection, Runtime version panel, streaming playback, Sub/Dub, episode navigation, and resume during episode navigation; refresh currently reported to reset the saved session and remains an open integration/acceptance issue; Chrome preview reachability also remains unverified; remaining browser acceptance includes refresh/re-entry persistence, completion cleanup, provider fallback, playback controls, and offline/error recovery; live Watch Page cutover remains gated  
+**Status:** Isolated host adapter and staging fixture implemented; user-confirmed staging connection, Runtime version panel, streaming playback, Sub/Dub, episode navigation, resume during episode navigation, and provider fallback; remaining fixture-level browser checks are player controls and offline/upstream error recovery; refresh/re-entry and real catalogue integration are deferred to a real Watch Page integration; live Watch Page cutover remains gated  
 **Date:** 2027-01-01  
 **Branch:** feat/yozora-watch-runtime-host-adapter-v1  
 **Base:** yozora-watch-runtime-architecture-v1  
@@ -255,3 +255,8 @@ This clarification changes test classification only. It does not claim that a re
 ## Fixture-scope clarification CI result — 2027-01-01
 
 The documentation clarification commit `0dc2348a935d2b16e8325d5154918ffc90e0e370` passed Unified system tests in run [53130430408](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53130430408). All five jobs passed: host adapter on Node 13.14.0 and Node 22, playback engine on both Node versions, and proxy-worker. The host-adapter test command and both playback-engine test commands completed successfully. This verifies the branch's automated regression suite at this commit; it does not constitute interactive browser acceptance of provider fallback, player controls, or offline/upstream recovery.
+
+
+## Provider fallback acceptance — 2027-01-01
+
+The user has now confirmed that provider fallback is working in the staging fixture. Mark provider fallback accepted. This closes the provider-switching browser check; it does not imply every provider is healthy or certify the full provider matrix. The remaining fixture-level manual checks are quality selection, audio/subtitle switching, playback speed, and offline/upstream error recovery. Refresh/re-entry, durable Continue Watching round-trip, completion in the real Watch Page, and live catalogue resolver integration remain deferred to the real Watch Page integration boundary described above. Vivo Browser remains the active manual acceptance environment; Chrome's QUIC issue is separate. No merge, stable promotion, production routing, watch.html cutover, HLS Proxy, Lab, or Android changes are authorized.
