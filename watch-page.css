@@ -55,6 +55,20 @@ body{background:var(--watch-bg);color:var(--watch-text);font-family:Inter,system
 .episode-stepper button:disabled{opacity:.35;cursor:not-allowed}
 .episode-stepper button:active,.provider-mode button:active,.watch-secondary:active{transform:scale(.98)}
 .watch-aside-label{margin:0 0 9px;color:var(--watch-muted);font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.episodes-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.episodes-heading h2{margin:0}
+.episodes-heading span{color:var(--watch-muted);font-size:10px}
+.watch-episode-list{display:grid;gap:2px;max-height:430px;overflow:auto;overscroll-behavior:contain}
+.watch-episode-link{display:flex;align-items:center;gap:10px;min-width:0;padding:8px;border:1px solid transparent;border-radius:8px;color:inherit;text-decoration:none}
+.watch-episode-link.active{background:#1a1a1f;border-color:#36363d}
+.watch-episode-link:active{background:#222228}
+.watch-episode-thumb{display:block;flex:0 0 88px;width:88px;aspect-ratio:16/9;overflow:hidden;border-radius:6px;background:#202026}
+.watch-episode-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.watch-episode-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.watch-episode-copy strong{font-size:11px;line-height:1.4;font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.watch-episode-copy small{font-size:10px;color:var(--watch-muted)}
+.episode-list-empty{margin:0;padding:12px 4px;color:var(--watch-muted);font-size:11px;line-height:1.5}
+
 .watch-aside-copy{margin:0;color:#d2d2d7;font-size:12px;line-height:1.6}
 .advanced-tools{border:1px solid var(--watch-line);border-radius:var(--watch-radius);background:var(--watch-surface);overflow:hidden}
 .advanced-tools>summary{padding:13px 15px;color:#ddd;font-size:11px;font-weight:600;cursor:pointer;list-style:none}
