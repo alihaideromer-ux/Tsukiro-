@@ -68,7 +68,9 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   mounted.onEvent({eventVersion:1,type:'playback.progress',media:{},data:{position:40,duration:100}});
   assert.strictEqual(storage.read()[0].position,31,'progress must wait until resume restoration is confirmed');
   mounted.onEvent({eventVersion:1,type:'playback.resume-applied',media:{},data:{position:31,target:31}});
-  mounted.onEvent({eventVersion:1,type:'playback.progress',media:{},data:{position:40,duration:100}});
+  mounted.onEvent({eventVersion:1,type:'playback.progress',media:{seriesId:'tmdb-100',episodeId:'old-episode'},data:{position:38,duration:100}});
+  assert.strictEqual(storage.read()[0].position,31,'events from a different episode must be ignored');
+  mounted.onEvent({eventVersion:1,type:'playback.progress',media:{seriesId:'tmdb-100',episodeId:'tmdb-100_s1_e2'},data:{position:40,duration:100}});
   assert.strictEqual(storage.read()[0].position,40);
 
   mounted.onEvent({eventVersion:1,type:'discovery.selected',media:{},data:{title:'Frieren: Beyond Journey’s End'}});
