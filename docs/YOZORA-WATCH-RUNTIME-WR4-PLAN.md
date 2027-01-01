@@ -1,10 +1,10 @@
 # WR-4 Implementation Plan — Tsukiro Host Adapter
 
-**Status:** Isolated host adapter and staging fixture implemented; user-confirmed staging connection, Runtime version panel, streaming playback, Sub/Dub, episode navigation, resume during episode navigation, provider fallback, and player controls; fixture now canonicalizes its default test title and episode route for reload reconstruction; manual reload/resume and offline/upstream recovery checks remain; real Watch Page integration and live cutover remain separate and gated  
+**Status:** Isolated host adapter and staging fixture implemented; user-confirmed Runtime 0.1.4 staging connection, streaming playback, Sub/Dub, episode navigation, resume during episode navigation and after refresh, provider fallback, automatic title selection/playback, and player controls; offline/upstream recovery remains an optional final fixture check; real Watch Page integration and live cutover remain separate and gated  
 **Date:** 2027-01-01  
 **Branch:** feat/yozora-watch-runtime-host-adapter-v1  
 **Base:** yozora-watch-runtime-architecture-v1  
-**Yozora Runtime:** staging 0.1.1 (loader 1.1.0; Engine version is reported by the release manifest)
+**Yozora Runtime:** staging 0.1.4 (loader/Engine versions are reported by the active release manifest)
 
 ## Objective
 
@@ -357,3 +357,22 @@ The fixture code change is deliberately limited to release/session documentation
 ### Browser acceptance still required
 
 In Vivo Browser, open the latest Tsukiro PR preview at the same URL for both playback and refresh. Confirm the version panel reports Runtime `0.1.4` and channel `staging`; play an episode for at least 30 seconds; refresh; and confirm the player resumes near its saved timestamp with a `playback.resume-applied` event. Then change provider/stream and confirm the same episode session is retained, while a different episode starts from its own session. These checks validate the staging fixture only; the real Watch Page, production Continue Watching, stable channel, HLS Proxy, Lab and Android remain outside this integration.
+
+
+## Refresh resume acceptance — 2027-01-01
+
+The user has now confirmed that playback resume survives a full page refresh in the latest Tsukiro WR-4 staging fixture. This closes the previously pending saved-position restoration check for the fixture: after playback progress is saved, refreshing the page restores playback near the saved position rather than restarting at zero. Combined with the earlier user-confirmed automatic title selection/playback after refresh, title-page handoff and resume restoration are accepted for this isolated fixture.
+
+The final reported Unified system CI run for branch head `eacb916c26fccf2286c31daf805a1a10afae878d` is [53141699574](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53141699574). All five jobs completed successfully: proxy-worker; playback-engine on Node 22 and Node 13.14.0; and host-adapter on Node 22 and Node 13.14.0. This confirms the required legacy Node 13.14.0 compatibility on the current branch head.
+
+### WR-4 fixture acceptance status
+
+- Staging Runtime 0.1.4 channel connection and version metadata: user-confirmed.
+- Automatic title selection and playback from title-page handoff, including after refresh: user-confirmed.
+- Playback resume across episode navigation: user-confirmed.
+- Playback resume after full page refresh: user-confirmed; accepted.
+- Sub/Dub, provider fallback, quality/audio/subtitle/speed controls: user-confirmed.
+- Offline/upstream error visibility and recovery: not yet explicitly accepted.
+- Real Tsukiro Watch Page integration, live catalogue resolver, and production Continue Watching integration: separate future scope, not part of this fixture acceptance.
+
+The WR-4 staging fixture's tested playback/resume acceptance is therefore complete. The offline/upstream recovery check may remain as a separate optional fixture regression; it does not reopen the now-confirmed refresh-resume gate. PR #18 remains draft/open/unmerged. No changes were made to `watch.html`, `yozora-config.js`, production routing, stable promotion, HLS Proxy, Lab or Android.
