@@ -52,6 +52,9 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   assert.strictEqual(context.media.episodeId,'tmdb-100_s1_e2');
   assert.strictEqual(context.media.identities.anilistId,'154587');
 
+  var wrongLoader=makeHarness();
+  wrongLoader.window.YozoraWatchRuntimeLoader.version='1.0.0';
+  await assert.rejects(wrongLoader.adapter.mount({target:makeTarget(),runtimeConfig:config()}),/version does not match host configuration/);
   var storage=makeStorage([{key:'100_1_2',tmdbId:'100',title:'Frieren',season:1,episode:2,position:31,duration:100,updatedAt:1}]);
   var target=makeTarget();
   var host=await h.adapter.mount({target:target,runtimeConfig:config(),storage:storage});
