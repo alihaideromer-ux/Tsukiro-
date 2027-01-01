@@ -76,10 +76,10 @@ The host must not choose providers, provider order, resolver URLs, individual so
 |---|---|---|
 | Staging loader connection | User confirms loader connects and Runtime mounts | Accepted |
 | Version panel | Runtime/channel/Engine/loader metadata visible | Accepted |
-| Runtime config contract | Worker/proxy configuration supplied without page-owned provider logic | In progress — Yozora PR #46 |
-| Route/context mapping | Stable IDs and metadata tested against real Tsukiro routes | Pending |
-| Progress compatibility | Existing Continue Watching records round-trip correctly | Pending |
-| Navigation adapter | Host route changes only on valid Runtime request | Pending |
+| Runtime config contract | Worker/proxy configuration supplied without page-owned provider logic | CI passed in Yozora PR #46; merge and staging release pending |
+| Route/context mapping | Stable IDs and metadata tested against real Tsukiro routes | Implemented and unit-tested; browser verification pending |
+| Progress compatibility | Existing Continue Watching records round-trip correctly | Implemented and unit-tested; browser storage verification pending |
+| Navigation adapter | Host route changes only on valid Runtime request | Normalized host event/callback implemented; catalogue route resolver pending |
 | Real discovery/playback | Real title resolves and plays through staging | Pending |
 | Full browser regression | Controls, resume, completion, errors, cleanup | Pending |
 | Cutover | Separate review and explicit approval | Not authorized |
@@ -101,7 +101,7 @@ This branch may implement and test the isolated adapter and fixture. Do not repl
 
 ## Cross-repository dependency — 2027-01-01
 
-The host audit found that Runtime 0.1.0 requires workerBase at mount time. The consumer must not supply this infrastructure setting. Yozora PR #46 adds channel-owned Worker configuration, validates the staging/stable endpoint boundary, and prepares Runtime 0.1.1 / loader 1.1.0. Its full Node 13.14, Node 22 and Worker CI passed in run 53063212154. The PR remains draft/unmerged and the compatible staging release has not been published. The adapter is implemented in isolation, but the candidate fixture cannot mount until the release is published. Until then, the existing Tsukiro watch page and configuration remain unchanged.
+The host audit found that Runtime 0.1.0 requires workerBase at mount time. The consumer must not supply this infrastructure setting. Yozora PR #46 adds channel-owned Worker configuration, validates the staging/stable endpoint boundary, and prepares Runtime 0.1.1 / loader 1.1.0. Its full Node 13.14, Node 22 and Worker CI passed in run 53063212154. The PR remains draft/unmerged and the compatible staging release has not been published. The adapter and candidate fixture are implemented in isolation; the latest full Tsukiro CI run 53063797391 passed on Node 13.14.0 and Node 22. The Vercel preview is currently rate-limited for 24 hours, so no live candidate preview is available. The fixture cannot mount until Runtime 0.1.1 / Loader 1.1.0 is published to staging. Until then, the existing Tsukiro watch page and configuration remain unchanged.
 
 
 ## Initial adapter implementation — 2027-01-01
