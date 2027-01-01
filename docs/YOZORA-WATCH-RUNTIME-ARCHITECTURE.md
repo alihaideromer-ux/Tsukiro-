@@ -233,3 +233,8 @@ The host adapter initializes its discovery-selection state only from a real cata
 ## Episode discovery serialization follow-up — 2027-01-01
 
 Runtime `updateContext()` rebuilds the player/stream and its default lifecycle also starts a Watch UI auto-search. The host adapter separately restores the selected discovery title so it can await the result, select the exact title, and resolve the destination episode. Running both searches concurrently can race and leave the new episode in a loading state. During the synchronous context rebuild, the adapter now temporarily suppresses Runtime auto-search, restores the original setting immediately afterward, then performs exactly one awaited search and resolves the normalized exact-title match. A regression test verifies auto-search suppression/restoration and the single-search handoff. Title comparison normalizes case and punctuation while still requiring an exact normalized title match.
+
+
+## Episode navigation discovery reuse — 2027-01-01
+
+The host adapter first checks the Runtime's current discovery results after an episode context update. The Runtime preserves the previously selected provider identity across same-series episode changes, so the adapter can select that carried result and call `resolve()` directly. It performs title discovery only when the selected result is unavailable. This removes a redundant multi-source catalogue lookup from the common Next/Previous path while preserving a safe fallback. Automated coverage verifies that a previously selected title is reused and no second title search is issued during navigation.
