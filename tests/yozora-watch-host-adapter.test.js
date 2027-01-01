@@ -50,7 +50,9 @@ assert.ok(titlePage.indexOf('q.set("yozoraRuntime","staging")')>=0,'preview Watc
 var watchPage=fs.readFileSync(__dirname+'/../watch.html','utf8');
 assert.ok(watchPage.indexOf('yozoraRuntime')>=0,'real Watch Page must expose preview-only Runtime mode');
 assert.ok(watchPage.indexOf('TsukiroYozoraHostAdapter.mount')>=0,'real Watch Page must mount through the shared host adapter');
-assert.ok(watchPage.indexOf('runtime.search(title,{autoSelect:true})')>=0,'real Watch Page must use Runtime high-confidence auto-selection, including Kitsu identity mapping');
+assert.ok(watchPage.indexOf('runtime.search(title,{autoSelect:true,waitForAll:true})')>=0,'real Watch Page must wait for complete Runtime identity and alternate-title discovery before deciding whether to auto-select');
+assert.ok(watchPage.indexOf('function aliases(item)')>=0,'real Watch Page must match canonical and alternate title aliases when mapping Runtime selections to result indexes');
+assert.ok(watchPage.indexOf('candidate.id')>=0&&watchPage.indexOf('candidate.malId')>=0,'real Watch Page must map Runtime auto-selection by canonical AniList/MAL identity as well as display title');
 assert.ok(watchPage.indexOf('runtime.selectResult(match)')>=0,'real Watch Page must select the exact title');
 assert.ok(watchPage.indexOf('runtime.resolve()')>=0,'real Watch Page must resolve the handed-off episode');
 var fixture=fs.readFileSync(__dirname+'/../examples/watch-runtime-host-adapter-fixture.html','utf8');
