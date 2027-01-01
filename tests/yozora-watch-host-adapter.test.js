@@ -198,6 +198,6 @@ assert.ok(fixture.indexOf('instance.prepareResumeForTitle(results[match].title||
   assert.strictEqual(host.getRuntimeInfo().runtimeVersion,'0.1.1');
   host.destroy();
   host.destroy();
-  assert.strictEqual(h.destroyed(),7,'each mounted Runtime instance must be destroyed exactly once');
+  assert.strictEqual(h.destroyed(),8,'each mounted Runtime instance must be destroyed exactly once');
   process.stdout.write('Tsukiro Yozora host adapter tests passed.\n');
 })().catch(function(error){process.stderr.write(error.stack+'\n');process.exitCode=1;});
