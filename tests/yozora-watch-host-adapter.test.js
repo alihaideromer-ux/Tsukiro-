@@ -17,8 +17,8 @@ function makeHarness(){
   var mountOptions=null,destroyed=0,dispatched=[];
   var runtime={context:null,searchCalls:[],selectedIndex:null,resolved:0,destroy:function(){destroyed++;},getRuntimeInfo:function(){return {runtimeVersion:'0.1.1'};},
     updateContext:function(next){this.context=next;return this;},
-    search:function(query){this.searchCalls.push(query);return Promise.resolve({count:1});},
-    getDiscoveryResults:function(){return [{index:0,title:'Frieren'}];},
+    search:function(query){this.searchCalls.push(query);this.lastSearch=query;return Promise.resolve({count:1});},
+    getDiscoveryResults:function(){return [{index:0,title:this.lastSearch||'Frieren'}];},
     selectResult:function(index){this.selectedIndex=index;return {title:'Frieren'};},
     resolve:function(){this.resolved++;return Promise.resolve({provider:'Xanime'});},
     requestEpisodeNavigation:function(direction){var media=this.context.media;return mountOptions.onEvent({eventVersion:1,type:'episode.navigation-requested',media:{seriesId:media.seriesId,episodeId:media.episodeId},data:{direction:direction,fromEpisodeId:media.episodeId,episode:media.episode}});}};
@@ -116,6 +116,7 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
     },
     onNavigate:function(data,route,context){navigationCalls.push({data:data,route:route,context:context});}
   });
+  h.getMountOptions().onEvent({eventVersion:1,type:'discovery.selected',media:{seriesId:'tmdb-100',episodeId:'tmdb-100_s1_e2'},data:{title:'Frieren: Beyond Journey’s End'}});
   var priorEpisodeId=connected.context.media.episodeId;
   var applied=await connected.runtime.requestEpisodeNavigation(1);
   assert.strictEqual(catalogueCalls.length,1,'Runtime navigation request must reach the Tsukiro catalogue resolver');
@@ -123,13 +124,25 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   assert.strictEqual(applied.available,true);
   assert.strictEqual(connected.context.media.episodeId,'tmdb-100_s1_e3');
   assert.strictEqual(connected.runtime.context.media.episodeId,'tmdb-100_s1_e3','updated host context must be returned to Yozora Runtime');
-  assert.deepStrictEqual(connected.runtime.searchCalls,['Frieren'],'Yozora must restore the selected title after episode context changes');
+  assert.deepStrictEqual(connected.runtime.searchCalls,['Frieren: Beyond Journey’s End'],'Yozora must restore the selected discovery title after episode context changes');
+  assert.strictEqual(connected.runtime.context.media.title,'Frieren: Beyond Journey’s End','the new Runtime context must retain the selected discovery title for automatic and explicit search');
   assert.strictEqual(connected.runtime.selectedIndex,0);
   assert.strictEqual(connected.runtime.resolved,1,'Yozora must resolve the new episode after restoring the selected title');
   assert.notStrictEqual(connected.context.media.episodeId,priorEpisodeId);
   assert.strictEqual(connected.route.episode,3);
   assert.strictEqual(navigationCalls[navigationCalls.length-1].data.targetEpisode,3);
   connected.destroy();
+  var noTitleEvents=[];
+  var noTitle=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:makeStorage(),search:'?episode=1',
+    resolveEpisode:function(request){return Promise.resolve({season:1,episode:request.route.episode+request.direction});},
+    onEvent:function(event){noTitleEvents.push(event);}
+  });
+  var unchangedEpisode=noTitle.context.media.episodeId;
+  var blocked=await noTitle.runtime.requestEpisodeNavigation(1);
+  assert.strictEqual(blocked,null,'navigation without a selected title must stop before resetting playback');
+  assert.strictEqual(noTitle.context.media.episodeId,unchangedEpisode,'missing title must leave the active Runtime episode untouched');
+  assert.ok(noTitleEvents.some(function(event){return event.type==='host.navigation-error'&&/Select a Yozora title/.test(event.data.message);}), 'missing title must report a clear host navigation error');
+  noTitle.destroy();
   h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:-1}});
   assert.strictEqual(h.dispatched.length,3);
   var boundary=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:makeStorage(),search:'?title=Frieren&season=1&episode=28&episodeCount=28&tmdbId=100'});
