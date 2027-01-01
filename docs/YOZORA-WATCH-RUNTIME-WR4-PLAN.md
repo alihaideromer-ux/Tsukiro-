@@ -278,3 +278,10 @@ The fixture now:
 - Adds automated coverage for progress persistence followed by a fresh adapter mount on the same title/episode route, plus fixture checks for default-title and URL-route persistence wiring.
 
 This is a fixture-only reload probe. It does not claim user/browser acceptance until the updated preview is manually tested in Vivo Browser, and it does not establish the real Watch Page's routing, catalogue resolver, or Continue Watching integration. The fixture still uses its bounded test episode resolver and preview-origin storage. No changes to `watch.html`, `yozora-config.js`, production routing/runtime, HLS Proxy, Lab, or Android are included. PR #18 remains draft/open/unmerged; no merge, stable promotion or production release is authorized.
+
+
+## Fixture reload reconstruction CI and preview — 2027-01-01
+
+The fixture route persistence and remount-resume test changes passed Unified system tests in run [53132646104](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53132646104). All five jobs passed: host adapter on Node 13.14.0 and Node 22, playback engine on both Node versions, and proxy-worker. The host-adapter regression test completed successfully on Node 13.14.0 and Node 22.
+
+Cloudflare Pages successfully deployed the updated branch preview from commit `bf2447fdc682044898e54987bb23dc3966066092` at https://feat-yozora-watch-runtime-ho.tsukiro-pr-preview.pages.dev/examples/watch-runtime-host-adapter-fixture.html. Deployment success confirms publication only; the user must still verify default-route initialization, episode URL update, refresh/re-entry and restored playback position in Vivo Browser. PR #18 remains draft/open/unmerged. No production or Android changes were made.
