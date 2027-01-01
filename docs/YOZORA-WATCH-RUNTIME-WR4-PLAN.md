@@ -1,6 +1,6 @@
 # WR-4 Implementation Plan — Tsukiro Host Adapter
 
-**Status:** Host audit and isolated adapter/tests complete; Yozora Runtime 0.1.1 / Loader 1.1.0 published to staging; current Tsukiro host-adapter fixture preview and streaming playback are user-confirmed; version-panel visibility and remaining host regression gates are pending; watch-page cutover remains gated  
+**Status:** Host audit, isolated adapter and version panel implemented; Yozora Runtime 0.1.1 / Loader 1.1.0 published to staging; user confirmed fixture streaming and version-panel visibility; adapter CI passed on Node 13.14.0 and Node 22 before latest duplicate-mount hardening; full interactive browser regression and watch-page cutover remain gated  
 **Date:** 2027-01-01  
 **Branch:** feat/yozora-watch-runtime-host-adapter-v1  
 **Base:** yozora-watch-runtime-architecture-v1  
@@ -56,7 +56,7 @@ The host must not choose providers, provider order, resolver URLs, individual so
 5. **Bootstrap:** pin the staging bootstrap SHA-384 in the candidate host configuration, load it once, mount Runtime 0.1.1 through the staging channel, and surface loader/runtime errors.
 6. **Candidate fixture:** added examples/watch-runtime-host-adapter-fixture.html using the same route/context/progress adapter without replacing the live page. It requires staging Loader 1.1.0 and uses same-origin integrity metadata for diagnostic testing only.
 7. **Tests:** added Node-compatible tests for route parsing, stable identities, resume restoration gating, progress persistence, completion cleanup, navigation event dispatch and teardown. CI wiring added for Node 13.14.0 and Node 22.
-8. **Acceptance:** verify in a browser: loader/version panel; title discovery; title match; Sub/Dub; provider resolution; playback; alternate provider; quality/audio/subtitles/speed; resume; progress persistence; completion removal; episode navigation; refresh/re-entry; failure/offline handling; no duplicate mount/listeners.
+8. **Acceptance:** user-confirmed: staging loader mount, streaming playback and visible Runtime version panel. Automated adapter coverage: route/context, stable identities, resume gate, progress persistence, completion cleanup, bounded episode-navigation events, teardown/idempotence and duplicate-mount rejection. Remaining interactive browser checks: real-title discovery/match, Sub/Dub, provider fallback, quality/audio/subtitles/speed, Continue Watching across refresh/re-entry, route navigation integration, and offline/error behavior.
 9. **Cutover proposal:** only after fixture acceptance, prepare a minimal watch.html shell that loads the adapter. Keep the current page available on a rollback branch/commit until a separately reviewed PR is ready.
 
 ## Compatibility and safety requirements
@@ -75,11 +75,11 @@ The host must not choose providers, provider order, resolver URLs, individual so
 | Gate | Required evidence | Status |
 |---|---|---|
 | Staging loader connection | User confirms the Tsukiro host adapter loads the staging channel and mounts Runtime | Accepted — user-confirmed streaming in the current Tsukiro host-adapter fixture |
-| Version panel | Runtime/channel/Engine/loader metadata visible inside the Tsukiro host fixture | Pending — the user's version-panel confirmation applied to the Lab preview, not yet explicitly to this Tsukiro fixture |
+| Version panel | Runtime/channel/Engine/loader metadata visible inside the Tsukiro host fixture | Accepted — user confirmed the panel is now visible in this Tsukiro fixture |
 | Runtime config contract | Worker/proxy configuration supplied without page-owned provider logic | Accepted for the streaming fixture — staging Runtime configuration is functioning without host-supplied workerBase/proxyBase |
 | Route/context mapping | Stable IDs and metadata tested against real Tsukiro routes | Implemented and unit-tested; browser verification pending |
 | Progress compatibility | Existing Continue Watching records round-trip correctly | Implemented and unit-tested; browser storage verification pending |
-| Navigation adapter | Host route changes only on valid Runtime request | Normalized host event/callback implemented; catalogue route resolver pending |
+| Navigation adapter | Host route changes only on valid Runtime request | Validated same-season navigation event/callback implemented and unit-tested; real catalogue route application remains host-owned and requires browser integration verification |
 | Real discovery/playback | Real title resolves and plays through staging | Streaming playback accepted by user in the current fixture; full discovery/provider matrix remains to be regression-tested |
 | Full browser regression | Controls, resume, completion, errors, cleanup | Pending |
 | Cutover | Separate review and explicit approval | Not authorized |
@@ -133,3 +133,7 @@ The user confirmed that the current Tsukiro host-adapter fixture is streaming su
 ## Runtime version panel — 2027-01-01
 
 Added a host-level Runtime version panel to `examples/watch-runtime-host-adapter-fixture.html`. After the adapter mount resolves, the fixture reads `host.getRuntimeInfo()` and renders the actual `releaseInfo`: Runtime version, release channel, Loader version, host-contract compatibility, Engine version and compatibility range, and active-versus-fallback release state. Missing release metadata is shown explicitly rather than inferred. The panel is distinct from the fixture's explanatory text. Cloudflare Pages successfully deployed commit `8d2a8bdd07ba166517b7bbdbe69e346de62018ca` at https://91d8cf0e.tsukiro-pr-preview.pages.dev/examples/watch-runtime-host-adapter-fixture.html. Automated workflow runs were not returned for this commit, and the combined GitHub status currently reports the Vercel check as failed due to its deployment-rate limit; Cloudflare Pages deployment is successful. The panel's visibility and values still require user browser confirmation. No watch-page migration, merge, production routing or Android changes are authorized.
+
+## Duplicate-mount lifecycle hardening — 2027-01-01
+
+The host adapter now reserves each mount target while a Runtime is mounting or active, rejects a second mount into the same target, and releases the reservation on mount failure or `destroy()`. This prevents accidental duplicate player trees and competing Runtime instances during refresh/re-entry or repeated host initialization. Added a regression assertion for duplicate mount rejection. Commit `5542f43e02d53d8a8639b67b39d31f4b164294fa` contains the guard; test follow-up `d213c8cc13f3d8e67b119def162810596cfdefd8` adds coverage. The latest reported full CI run `53070188643` passed Node 13.14.0 and Node 22 adapter tests plus both playback-engine jobs and proxy-worker tests, but it predates these two commits; a fresh run for the latest head has not yet been reported. User confirmation now accepts the Tsukiro fixture version panel. Interactive browser regression beyond the confirmed streaming and panel remains outstanding; connected-browser access is unavailable in this ChatGPT session, so those checks cannot be represented as completed here.
