@@ -868,6 +868,8 @@ var io=new IntersectionObserver(function(es){es.forEach(function(e){var c=e.targ
 function obs(){io.disconnect();[].forEach.call(r.children,function(c){io.observe(c)})}
 new MutationObserver(obs).observe(r,{childList:true});obs()})})();
 $("ser").onclick=null;$("ser").style.cssText="";$("ser").textContent=S[sel][0]+" · Season 1";
+// The Dawn template ships with its demo home section active; explicitly enter the watch route.
+route();
 </script><script>(function(){var w=document.getElementById("epw"),c=document.getElementById("epsc"),l=document.getElementById("weps");
 function u(){var on=!!c.offsetParent;document.body.style.paddingBottom=on?"0px":"";if(!on)return;
 var h=Math.max(180,Math.floor(innerHeight-c.getBoundingClientRect().top-scrollY))+"px";if(c.style.height!==h)c.style.height=h;
