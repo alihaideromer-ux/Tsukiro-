@@ -1,6 +1,6 @@
 # WR-4 Implementation Plan — Tsukiro Host Adapter
 
-**Status:** Host audit, isolated adapter and version panel implemented; Yozora Runtime 0.1.1 / Loader 1.1.0 published to staging; user confirmed fixture streaming, version-panel visibility and Sub/Dub; episode-route handoff fix implemented; fresh CI passed on Node 13.14.0 and Node 22; browser confirmation pending; remaining interactive regression and watch-page cutover remain gated  
+**Status:** Host audit, isolated adapter and version panel implemented; Yozora Runtime 0.1.1 / Loader 1.1.0 published to staging; user confirmed fixture streaming, version-panel visibility and Sub/Dub; catalogue identity drift fix and stale-navigation regression coverage added; CI and browser confirmation for latest changes pending; remaining interactive regression and watch-page cutover remain gated  
 **Date:** 2027-01-01  
 **Branch:** feat/yozora-watch-runtime-host-adapter-v1  
 **Base:** yozora-watch-runtime-architecture-v1  
@@ -147,3 +147,8 @@ The user reported that episode navigation did not work while Sub/Dub worked. The
 ## Episode navigation CI result — 2027-01-01
 
 Fresh CI for the episode-navigation handoff fix completed successfully in run [53071539722](https://github.com/alihaideromer-ux/Tsukiro-/actions/runs/53071539722). All five jobs passed: host adapter on Node 13.14.0 and Node 22, playback engine on both versions, and proxy-worker tests. Cloudflare Pages deployed the code-bearing commit `0f1c28b` successfully at https://24bb7565.tsukiro-pr-preview.pages.dev; the docs-only follow-up is `270fabc`. Browser confirmation of next/previous route changes remains pending. No live watch-page cutover, merge or production change was performed.
+
+
+## Catalogue identity continuity — 2027-01-01
+
+A real navigation event log showed that `discovery.selected` changed `route.title` from the original host route title to the provider-discovered title, while the mounted Runtime retained the original `context.media.episodeId`. Navigation then combined the Runtime's original `fromEpisodeId` with a newly derived host `seriesId`, producing inconsistent identity. The adapter now keeps catalogue route identity immutable and stores the provider-discovered title separately for Continue Watching display/key behavior. Navigation also rejects a supplied `fromEpisodeId` that does not match the active host episode. The fixture now logs both Runtime event media identity and the host's mounted media/episode-count context, making future identity mismatches visible. Regression tests cover discovery followed by Next, preservation of the catalogue series identity, and rejection of stale episode context. This is an adapter-side integration correction; it does not fabricate missing catalogue metadata or assume an episode count. Latest CI and browser confirmation remain pending. No active watch-page migration, merge, production routing, stable promotion or Android/Lab changes are included.
