@@ -26,3 +26,16 @@ jobs:
           node-version: 22
       - run: npm test
         working-directory: workers/yozora-proxy
+
+  host-adapter:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [13.14.0, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node tests/yozora-watch-host-adapter.test.js
