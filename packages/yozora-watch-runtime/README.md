@@ -58,8 +58,10 @@ Storage key: tsukiro_continue_watching_v1
 
 The existing record fields are preserved: key, tmdbId, title, season, episode, episodeName, poster, position, duration, updatedAt. The adapter preserves the 5-second Runtime progress throttle, resume-restoration guard, 92% completion removal, and 20-record cap.
 
-## Candidate fixture
+## Staging Watch Page integration
 
-Use examples/watch-runtime-host-adapter-fixture.html to exercise the adapter against staging. It is diagnostic only: its integrity metadata is fetched from the same distribution origin. A production host must pin the loader SRI digest in reviewed source/configuration.
+The staging preview routes title-page Watch actions through `watch.html?watchRuntimeHostAdapter=1` to `watch-runtime.html`. The title page supplies the catalogue-owned title, season, episode, episode count and available AniList/MAL/TMDB identities. The host adapter owns resume storage and episode navigation; Yozora owns discovery, provider resolution and playback.
 
-The live watch.html and yozora-config.js are deliberately unchanged until the fixture passes browser acceptance.
+The staging page reads the Loader 1.1.0 integrity metadata from the staging distribution origin before mounting. This is a staging-only bootstrap path. Production must use the stable Runtime channel and a reviewed, pinned SHA-384 loader digest. The staging page refuses to mount on non-preview hosts, and normal production Watch routes continue to use the existing player until the stable Runtime Worker is deployed.
+
+Use `examples/watch-runtime-host-adapter-fixture.html` as a separate regression harness. It exercises the same adapter and staging channel without replacing the actual Watch route.
