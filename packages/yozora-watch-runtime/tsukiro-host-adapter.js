@@ -147,7 +147,7 @@ function mount(options){
   var resumeAt=resumeEntry&&Number(resumeEntry.position)>5?Number(resumeEntry.position):0;
   var resumeRestored=resumeAt<=0;
   var context=buildContext(route,resumeEntry);
-  var runtime=null,destroyed=false;
+  var runtime=null,destroyed=false,navigationSequence=0;
   function removeCurrentProgress(){
     var items=readProgress(storage).filter(function(item){return !item||item.key!==key;});
     writeProgress(storage,items);
@@ -176,9 +176,46 @@ function mount(options){
     if(event.type==='playback.progress'&&event.data)persist(event.data.position,event.data.duration);
     if(event.type==='playback.ended'&&event.data)persist(event.data.position,event.data.duration);
     if(event.type==='episode.navigation-requested'){
-      var navigation=dispatchNavigation(route,event.data||{},context);
+      var request=event.data||{},direction=Number(request.direction);
+      if(direction!==1&&direction!==-1)return;
+      if(request.fromEpisodeId&&request.fromEpisodeId!==context.media.episodeId)return;
+      var sequence=++navigationSequence;
+      if(typeof options.resolveEpisode==='function'){
+        return Promise.resolve().then(function(){
+          return options.resolveEpisode({direction:direction,route:Object.assign({},route),context:context});
+        }).then(function(resolved){
+          if(destroyed||sequence!==navigationSequence)return null;
+          if(!resolved)return {available:false,reason:'catalogue-episode-unavailable',seriesId:context.media.seriesId};
+          var next=resolved.route||resolved;
+          var nextSeason=positive(next.season,route.season);
+          var nextEpisode=positive(next.episode,null);
+          if(!nextEpisode)throw new Error('Tsukiro catalogue resolver returned an invalid episode.');
+          var nextRoute=Object.assign({},route,{season:nextSeason,episode:nextEpisode,
+            episodeName:text(next.episodeName||next.name||('Episode '+nextEpisode)),
+            episodeCount:positive(next.episodeCount,route.episodeCount)});
+          if(seriesIdentity(nextRoute)!==context.media.seriesId)throw new Error('Tsukiro catalogue resolver changed the active series identity.');
+          route.season=nextRoute.season;route.episode=nextRoute.episode;route.episodeName=nextRoute.episodeName;route.episodeCount=nextRoute.episodeCount;
+          key=progressKey(route,displayTitle);
+          var nextEntry=findProgress(storage,key);
+          resumeAt=nextEntry&&Number(nextEntry.position)>5?Number(nextEntry.position):0;
+          resumeRestored=resumeAt<=0;
+          context=buildContext(route,nextEntry);
+          if(runtime&&typeof runtime.updateContext==='function')runtime.updateContext(context);
+          var navigation={available:true,direction:direction,season:route.season,episode:route.episode,
+            targetEpisode:route.episode,episodeCount:route.episodeCount,seriesId:context.media.seriesId,
+            episodeId:context.media.episodeId,context:context};
+          if(typeof root.CustomEvent==='function'&&root.dispatchEvent)root.dispatchEvent(new root.CustomEvent('tsukiro:episode-navigation-applied',{detail:navigation}));
+          if(typeof options.onNavigate==='function')options.onNavigate(navigation,route,context);
+          return navigation;
+        }).catch(function(error){
+          if(typeof options.onEvent==='function')try{options.onEvent({eventVersion:1,type:'host.navigation-error',media:context.media,data:{message:text(error&&error.message||error)}});}catch(ignore){}
+          return null;
+        });
+      }
+      var navigation=dispatchNavigation(route,request,context);
       if(navigation.available&&typeof options.onNavigate==='function')options.onNavigate(navigation,route);
       else if(!navigation.available&&typeof options.onEvent==='function')try{options.onEvent({eventVersion:1,type:'host.navigation-unavailable',media:context.media,data:navigation});}catch(ignore){}
+      return navigation;
     }
     if(typeof options.onEvent==='function')try{options.onEvent(event);}catch(ignore){}
   }

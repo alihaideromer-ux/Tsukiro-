@@ -214,3 +214,12 @@ The corresponding Engine-side contract and implementation roadmap live in Yozora
 ## Catalogue identity continuity
 
 Provider discovery can refine the displayed title, but it must not rewrite Tsukiro's canonical route title, series identity, or episode identity. The adapter maintains the discovery display title separately from the host route identity. Navigation requests are accepted only when their `fromEpisodeId` matches the active host context. Episode bounds remain catalogue-owned metadata; neither Runtime nor adapter may guess them.
+
+
+## Host-owned episode navigation contract — 2027-01-01
+
+Episode navigation is a host capability, not a provider or Lab dependency. The Runtime emits `episode.navigation-requested`; the Tsukiro adapter forwards the request to the host-supplied `resolveEpisode({ direction, route, context })` catalogue resolver. The resolver returns the authoritative destination episode (including season and optional episode count). The adapter validates that the series identity is unchanged, updates its route and Continue Watching key, restores any saved destination position, and calls `runtime.updateContext(nextContext)` before notifying the host. This keeps the mounted page alive and gives Yozora the new canonical episode context.
+
+The isolated fixture uses an explicit bounded catalogue resolver as a test double. A real Tsukiro watch-page integration must provide the resolver from its actual catalogue/episode model; it must not infer counts from provider discovery results or hardcode a series total. Without a resolver, the adapter retains its conservative bounded fallback and does not guess missing metadata.
+
+Acceptance coverage exercises the Runtime navigation request through the adapter, host resolver, and Runtime context update. Browser acceptance against the real Tsukiro catalogue remains a separate gate.

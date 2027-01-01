@@ -15,12 +15,14 @@ function makeStorage(initial){
 }
 function makeHarness(){
   var mountOptions=null,destroyed=0,dispatched=[];
-  var runtime={destroy:function(){destroyed++;},getRuntimeInfo:function(){return {runtimeVersion:'0.1.1'};}};
+  var runtime={context:null,destroy:function(){destroyed++;},getRuntimeInfo:function(){return {runtimeVersion:'0.1.1'};},
+    updateContext:function(next){this.context=next;return this;},
+    requestEpisodeNavigation:function(direction){var media=this.context.media;return mountOptions.onEvent({eventVersion:1,type:'episode.navigation-requested',media:{seriesId:media.seriesId,episodeId:media.episodeId},data:{direction:direction,fromEpisodeId:media.episodeId,episode:media.episode}});}};
   var win={
     URL:URL,URLSearchParams:URLSearchParams,Date:Date,Promise:Promise,Error:Error,Number:Number,String:String,Object:Object,Array:Array,isFinite:isFinite,
     location:{search:'?title=Frieren&season=1&episode=2&tmdbId=100&anilistId=154587&malId=52991&poster=https%3A%2F%2Fimg.example%2Fposter.jpg'},
     document:{createElement:function(){return {setAttribute:function(){}};},head:{appendChild:function(){}}},
-    YozoraWatchRuntimeLoader:{version:'1.1.0',mount:function(options){mountOptions=options;return Promise.resolve(runtime);}},
+    YozoraWatchRuntimeLoader:{version:'1.1.0',mount:function(options){mountOptions=options;runtime.context=options.context;return Promise.resolve(runtime);}},
     CustomEvent:function(name,options){this.type=name;this.detail=options.detail;},
     dispatchEvent:function(event){dispatched.push(event);return true;}
   };
@@ -99,6 +101,28 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   assert.strictEqual(navigationCalls[0].data.targetEpisode,3);
   assert.strictEqual(navigationCalls[0].data.seriesId,'tmdb-100','navigation must retain the host catalogue series identity');
   assert.strictEqual(navigationCalls[0].route.episode,2);
+
+  var catalogueCalls=[];
+  var connected=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:makeStorage(),
+    search:'?title=Frieren&season=1&episode=2&tmdbId=100',
+    resolveEpisode:function(request){
+      catalogueCalls.push(request);
+      return Promise.resolve({season:request.route.season,episode:request.route.episode+request.direction,episodeCount:28,
+        episodeName:'Episode '+(request.route.episode+request.direction)});
+    },
+    onNavigate:function(data,route,context){navigationCalls.push({data:data,route:route,context:context});}
+  });
+  var priorEpisodeId=connected.context.media.episodeId;
+  var applied=await connected.runtime.requestEpisodeNavigation(1);
+  assert.strictEqual(catalogueCalls.length,1,'Runtime navigation request must reach the Tsukiro catalogue resolver');
+  assert.strictEqual(catalogueCalls[0].direction,1);
+  assert.strictEqual(applied.available,true);
+  assert.strictEqual(connected.context.media.episodeId,'tmdb-100_s1_e3');
+  assert.strictEqual(connected.runtime.context.media.episodeId,'tmdb-100_s1_e3','updated host context must be returned to Yozora Runtime');
+  assert.notStrictEqual(connected.context.media.episodeId,priorEpisodeId);
+  assert.strictEqual(connected.route.episode,3);
+  assert.strictEqual(navigationCalls[navigationCalls.length-1].data.targetEpisode,3);
+  connected.destroy();
   h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:-1}});
   assert.strictEqual(h.dispatched.length,2);
   var boundary=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:makeStorage(),search:'?title=Frieren&season=1&episode=28&episodeCount=28&tmdbId=100'});
