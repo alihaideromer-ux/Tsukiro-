@@ -1,6 +1,6 @@
 # WR-4 Implementation Plan — Tsukiro Host Adapter
 
-**Status:** Isolated host adapter and staging fixture implemented; user-confirmed staging connection, Runtime version panel, streaming playback, Sub/Dub, episode navigation, resume during episode navigation, and provider fallback; remaining fixture-level browser checks are player controls and offline/upstream error recovery; refresh/re-entry and real catalogue integration are deferred to a real Watch Page integration; live Watch Page cutover remains gated  
+**Status:** Isolated host adapter and staging fixture implemented; user-confirmed staging connection, Runtime version panel, streaming playback, Sub/Dub, episode navigation, resume during episode navigation, and provider fallback; remaining fixture-level browser check is offline/upstream error recovery; refresh/re-entry and real catalogue integration are deferred to a real Watch Page integration; live Watch Page cutover remains gated  
 **Date:** 2027-01-01  
 **Branch:** feat/yozora-watch-runtime-host-adapter-v1  
 **Base:** yozora-watch-runtime-architecture-v1  
@@ -260,3 +260,8 @@ The documentation clarification commit `0dc2348a935d2b16e8325d5154918ffc90e0e370
 ## Provider fallback acceptance — 2027-01-01
 
 The user has now confirmed that provider fallback is working in the staging fixture. Mark provider fallback accepted. This closes the provider-switching browser check; it does not imply every provider is healthy or certify the full provider matrix. The remaining fixture-level manual checks are quality selection, audio/subtitle switching, playback speed, and offline/upstream error recovery. Refresh/re-entry, durable Continue Watching round-trip, completion in the real Watch Page, and live catalogue resolver integration remain deferred to the real Watch Page integration boundary described above. Vivo Browser remains the active manual acceptance environment; Chrome's QUIC issue is separate. No merge, stable promotion, production routing, watch.html cutover, HLS Proxy, Lab, or Android changes are authorized.
+
+
+## Player-controls acceptance — 2027-01-01
+
+The user has confirmed that the staging fixture's quality selection, audio switching, subtitle switching, and playback-speed controls all work. Mark the player-controls browser check accepted. Together with the previously confirmed streaming, Sub/Dub, episode navigation, resume during episode navigation, and provider fallback, the primary playback and control path is accepted in the fixture. The only remaining fixture-level manual acceptance item is offline/upstream error handling and recovery, including confirming that failures are visible and do not leave stale player state. Refresh/re-entry, durable Continue Watching round-trip, completion in the actual Watch Page, and live catalogue resolver integration remain deferred to a real Watch Page integration. No merge, stable promotion, production routing, watch.html cutover, HLS Proxy, Lab, or Android changes are authorized.
