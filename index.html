@@ -7,7 +7,6 @@
 <meta name="claude:search" content="A mobile anime app demo with a shared-element transition. Tap a poster and it glides into the detail page while the page fades in; press back and it flies home. Dark UI with poster rows, tabs and a bottom nav. Similar to Material container transform or iOS hero animation.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Changelog
-  v57: redesigned the watch experience with a responsive player layout, episode browser, episode navigation, artwork context, active-provider feedback and collapsed recovery diagnostics.
   v56: Explore searches English, Romaji and Japanese through Yozora multilingual identity discovery; watch page pins the matching SDK build.
   v55: recover a saved playback session through remaining providers before title discovery; pin Playback Engine v0.5.7.
   v54: restore the last successful playback session through the shared engine, skipping title discovery on refresh.
@@ -238,7 +237,6 @@ nav{background:var(--bg)}
 <script>
 const ME="alirajpoot7438@gmail.com",OLD="ali84umer@gmail.com";
 const LOG=[
-["v57","Redesigned the watch experience with a responsive player layout, episode browser, episode navigation, artwork context, active-provider feedback and collapsed recovery diagnostics.",ME],
 ["v56","Explore now searches English, Romaji and Japanese through shared Yozora identity discovery; results resolve to unified AniList titles.",ME],
 ["v55","If the saved provider is unavailable, the shared engine tries remaining providers before title discovery; pins Playback Engine v0.5.7.",ME],
 ["v54","Restores the previous successful provider and title match through Playback Engine v0.5.6, avoiding full title discovery after refresh.",ME],
@@ -449,7 +447,7 @@ function thumb(th,u){
   im.onload=()=>{im.classList.add("on");setTimeout(done,600)};im.onerror=()=>{im.remove();done()};
   th.append(im);im.src=u;
 }
-function watchUrl(it,n,name){const q=new URLSearchParams({title:it.title||"Anime",episode:String(n||1),name:String(name||("Episode "+(n||1)))});if(it.id&&it.id[0]==="a")q.set("anilistId",it.id.slice(1));if(it.id&&it.id[0]==="k")q.set("kitsuId",it.id.slice(1));if(it.tm&&it.tm.id)q.set("tmdbId",String(it.tm.id));if(it.tm&&it.tm.type)q.set("tmdbType",it.tm.type);const art=String(it.art||"").match(/url\(["\x27]?(.+?)["\x27]?\)/);if(art)q.set("poster",art[1]);const count=Number(String(it.meta&&it.meta[3]||"").match(/\d+/)?.[0]||0);if(count)q.set("episodeCount",String(count));return "watch.html?"+q.toString()}
+function watchUrl(it,n,name){const q=new URLSearchParams({title:it.title||"Anime",episode:String(n||1),name:String(name||("Episode "+(n||1)))});if(it.id&&it.id[0]==="a")q.set("anilistId",it.id.slice(1));if(it.tm&&it.tm.id)q.set("tmdbId",String(it.tm.id));if(it.tm&&it.tm.type)q.set("tmdbType",it.tm.type);return "watch.html?"+q.toString()}
 async function episodes(it){
   const box=$("#p1");box.innerHTML='<p class="note">Loading episodes…</p>';
   let list=[];
