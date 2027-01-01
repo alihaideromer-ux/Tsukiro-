@@ -45,6 +45,16 @@ var titlePage=fs.readFileSync(__dirname+'/../index.html','utf8');
 assert.ok(titlePage.indexOf('get("watchRuntimeFixture")==="1"')>=0,'title page must expose an explicit staging fixture mode');
 assert.ok(titlePage.indexOf('return "examples/watch-runtime-host-adapter-fixture.html?"+q.toString()')>=0,'title-page Watch and episode actions must pass their selected title/episode route into the fixture');
 assert.ok(titlePage.indexOf('return "watch.html?"+q.toString()')>=0,'normal title-page navigation must continue to target the real Watch Page outside fixture mode');
+assert.ok(titlePage.indexOf('watchRuntimePage')>=0,'title page must expose an opt-in route to the real Watch Page Runtime integration');
+assert.ok(titlePage.indexOf('q.set("yozoraRuntime","staging")')>=0,'preview Watch Page handoff must select staging explicitly');
+var watchPage=fs.readFileSync(__dirname+'/../watch.html','utf8');
+assert.ok(watchPage.indexOf('yozoraRuntime')>=0,'real Watch Page must expose preview-only Runtime mode');
+assert.ok(watchPage.indexOf('TsukiroYozoraHostAdapter.mount')>=0,'real Watch Page must mount through the shared host adapter');
+assert.ok(watchPage.indexOf('runtime.search(title,{autoSelect:true,waitForAll:true})')>=0,'real Watch Page must wait for complete Runtime identity and alternate-title discovery before deciding whether to auto-select');
+assert.ok(watchPage.indexOf('function aliases(item)')>=0,'real Watch Page must match canonical and alternate title aliases when mapping Runtime selections to result indexes');
+assert.ok(watchPage.indexOf('candidate.id')>=0&&watchPage.indexOf('candidate.malId')>=0,'real Watch Page must map Runtime auto-selection by canonical AniList/MAL identity as well as display title');
+assert.ok(watchPage.indexOf('runtime.selectResult(match)')>=0,'real Watch Page must select the exact title');
+assert.ok(watchPage.indexOf('runtime.resolve()')>=0,'real Watch Page must resolve the handed-off episode');
 var fixture=fs.readFileSync(__dirname+'/../examples/watch-runtime-host-adapter-fixture.html','utf8');
 var scriptPattern=/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi,scriptMatch;
 while((scriptMatch=scriptPattern.exec(fixture))!==null){

@@ -376,3 +376,16 @@ The final reported Unified system CI run for branch head `eacb916c26fccf2286c31d
 - Real Tsukiro Watch Page integration, live catalogue resolver, and production Continue Watching integration: separate future scope, not part of this fixture acceptance.
 
 The WR-4 staging fixture's tested playback/resume acceptance is therefore complete. The offline/upstream recovery check may remain as a separate optional fixture regression; it does not reopen the now-confirmed refresh-resume gate. PR #18 remains draft/open/unmerged. No changes were made to `watch.html`, `yozora-config.js`, production routing, stable promotion, HLS Proxy, Lab or Android.
+
+## Real Watch Page Runtime preview — 2027-01-01
+
+Opened Tsukiro PR #19 on `feat/tsukiro-watch-page-yozora-runtime-v1` against the WR-4 host-adapter branch. The real `watch.html` now has an opt-in Runtime mode guarded to the Cloudflare Pages preview hostname and the explicit `yozoraRuntime=staging` route flag. The title page can enter this mode with `?watchRuntimePage=1`; its existing default Watch route and the standalone WR-4 fixture remain available.
+
+The preview Watch Page reuses `packages/yozora-watch-runtime/tsukiro-host-adapter.js`, loads the active staging channel through the staging distribution metadata, and hands title/episode context to Runtime. Automatic selection calls the orchestrator with `autoSelect:true`, preserving its parallel Xanime/AnimeGG/AniZone/AnimeParadise discovery and Kitsu/AniList identity mapping; the orchestrator then resolves through the provider-specific identity and fallback chain. Episode navigation is routed through the host adapter and updates the Watch URL. No Lab dependency is introduced.
+
+Cloudflare Pages preview for the latest implementation: `https://3ef85a47.tsukiro-pr-preview.pages.dev` (deployment commit `6adbeea5e8b89ab7add28a2f449d3601f91661fd`; a subsequent auto-selection refinement is committed after that deployment and requires a fresh preview build). The initial inline JavaScript parse check passed for Watch Page, title page and regression test sources. Full CI and real-browser acceptance remain outstanding. This is preview-only: no production cutover, stable Runtime promotion, merge, HLS Proxy, Lab or Android changes.
+
+
+## 2027-01-01 — real Watch Page automatic title selection refinement
+
+The staging-only real Watch Page handoff now waits for complete Yozora Runtime discovery before deciding whether a title can be auto-selected. The handoff maps Runtime selections by canonical AniList/MAL identity and recognizes exact canonical/alternate title aliases when matching a discovery result to its selectable index. This closes the gap where a title could appear in discovery but the Watch Page failed to map the selected identity and left the user with a manual “Use title” step. Runtime's existing confidence threshold remains authoritative; this change does not force-select ambiguous matches. Added regression assertions for complete discovery, identity mapping, and alias matching. Browser acceptance and CI remain pending; no production, stable, Android, Lab, or HLS Proxy changes.
