@@ -91,8 +91,10 @@ while((scriptMatch=scriptPattern.exec(fixture))!==null){
   assert.strictEqual(h.dispatched[0].detail.targetEpisode,3);
   h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:-1}});
   assert.strictEqual(h.dispatched.length,2);
+  var boundary=await h.adapter.mount({target:makeTarget(),runtimeConfig:config(),storage:makeStorage(),search:'?title=Frieren&season=1&episode=28&episodeCount=28&tmdbId=100'});
   h.getMountOptions().onEvent({eventVersion:1,type:'episode.navigation-requested',media:{},data:{direction:1}});
-  assert.strictEqual(h.dispatched.length,2,'out-of-range navigation must not be dispatched');
+  assert.strictEqual(h.dispatched.length,2,'next episode beyond the known season boundary must not be dispatched');
+  boundary.destroy();
   bounded.destroy();
   assert.strictEqual(host.getRuntimeInfo().runtimeVersion,'0.1.1');
   host.destroy();
