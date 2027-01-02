@@ -791,42 +791,61 @@ function tmdb(p){
 function normTitle(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim()}
 var ANILIST_SEASON_QUERY='query($id:Int,$idMal:Int,$search:String){Media(id:$id,idMal:$idMal,search:$search,type:ANIME){id idMal episodes format title{romaji english} relations{edges{relationType node{id idMal type format episodes title{romaji english}}}}}}';
 function aniTitle(x){return x&&x.title&&(x.title.english||x.title.romaji)||WATCH_TITLE}
+var ANI_REQUEST_QUEUE=Promise.resolve();
+var ANI_LAST_REQUEST=0;
+var ANI_REQUEST_GAP=400;
 function aniRequest(vars){
- var attempt=0;
- function run(){
-  attempt++;
-  var query=ANILIST_SEASON_QUERY;
-  var getUrl="https://graphql.anilist.co?query="+encodeURIComponent(query)+"&variables="+encodeURIComponent(JSON.stringify(vars));
-  function parse(response){
-   if(!response.ok){
-    var retryable=response.status===429||response.status===408||response.status>=500;
-    var error=new Error("AniList HTTP "+response.status);
-    error.retryable=retryable;
-    var wait=response.headers&&response.headers.get("Retry-After");
-    error.retryAfter=wait&&Number(wait)>0?Math.min(5000,Number(wait)*1000):Math.min(2400,450*Math.pow(2,attempt-1));
-    throw error;
-   }
-   return response.json().then(function(j){
-    if(j.errors&&j.errors.length)throw new Error(j.errors[0].message||"AniList query failed");
-    if(!j.data||!j.data.Media)throw new Error("AniList could not identify this anime");
-    return j.data.Media;
+ var run=function(){
+  var attempt=0,lastError="Unknown AniList error";
+  function request(){
+   attempt++;
+   var wait=ANI_LAST_REQUEST+ANI_REQUEST_GAP-Date.now();
+   var delay=wait>0?wait:0;
+   return new Promise(function(resolve){setTimeout(resolve,delay)}).then(function(){
+    ANI_LAST_REQUEST=Date.now();
+    var controller=typeof AbortController!=="undefined"?new AbortController():null;
+    var timer=controller?setTimeout(function(){controller.abort()},12000):null;
+    return fetch("https://graphql.anilist.co",{
+     method:"POST",
+     headers:{"Content-Type":"application/json","Accept":"application/json"},
+     body:JSON.stringify({query:ANILIST_SEASON_QUERY,variables:vars}),
+     signal:controller?controller.signal:undefined,
+     mode:"cors",
+     credentials:"omit"
+    }).then(function(response){
+     if(timer)clearTimeout(timer);
+     if(response.status===429){
+      lastError="AniList HTTP 429 (rate limited)";
+      var retry=response.headers&&response.headers.get("Retry-After");
+      var waitMs=Math.min((Number(retry)||3)*1000,10000);
+      if(attempt<4)return new Promise(function(resolve){setTimeout(resolve,waitMs)}).then(request);
+      throw new Error(lastError);
+     }
+     return response.json().catch(function(){return null}).then(function(json){
+      if(!response.ok||!json||json.errors){
+       lastError=json&&json.errors&&json.errors[0]&&json.errors[0].message||"AniList HTTP "+response.status;
+       if(response.status>=400&&response.status<500&&response.status!==408)throw new Error(lastError);
+       throw new Error(lastError);
+      }
+      if(!json.data||!json.data.Media)throw new Error("AniList returned no matching anime identity");
+      return json.data.Media;
+     });
+    }).catch(function(error){
+     if(timer)clearTimeout(timer);
+     lastError=error&&error.name==="AbortError"?"AniList request timed out":(error&&error.message)||"AniList network request failed";
+     var retryable=error&&error.name==="TypeError"||error&&error.name==="AbortError"||/HTTP 5\d\d|HTTP 408|429|failed to fetch|network|load failed/i.test(lastError);
+     if(attempt<4&&retryable){
+      return new Promise(function(resolve){setTimeout(resolve,Math.min(1000*attempt,4000))}).then(request);
+     }
+     throw new Error(lastError);
+    });
    });
   }
-  return fetch(getUrl,{method:"GET",headers:{"Accept":"application/json"},mode:"cors",credentials:"omit",cache:"no-store"})
-   .then(parse)
-   .catch(function(getError){
-    if(getError&&getError.retryable)throw getError;
-    if(getError&&getError.name!=="TypeError"&& !/failed to fetch|network|load failed/i.test(getError.message||""))throw getError;
-    return fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:query,variables:vars}),mode:"cors",credentials:"omit",cache:"no-store"}).then(parse);
-   })
-   .catch(function(error){
-    if(attempt<3&&(error.retryable||error.name==="TypeError"||/network|fetch/i.test(error.message||""))){
-     return new Promise(function(resolve){setTimeout(resolve,error.retryAfter||Math.min(2400,450*Math.pow(2,attempt-1)))}).then(run);
-    }
-    throw error;
-   });
- }
- return run();
+  return request();
+ };
+ var queued=ANI_REQUEST_QUEUE.then(run,run);
+ ANI_REQUEST_QUEUE=queued.catch(function(){});
+ return queued;
 }
 function getAniListSeasons(){
  var vars=WATCH_ANILIST_ID?{id:WATCH_ANILIST_ID}:WATCH_MAL_ID?{idMal:WATCH_MAL_ID}:{search:WATCH_TITLE};
