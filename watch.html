@@ -916,7 +916,7 @@ ANI_SEASONS_READY=getAniListSeasons().then(function(list){
  SN=ANI_SEASONS.map(function(anime,k){
   var name=aniTitle(anime),count=Number(anime.episodes)||0;
   S[k][0]=name;
-  return["Season "+(k+1)+" · "+name,count?count+" episodes":"Episode count unavailable",0,k+1,{id:Number(anime.id)||0,malId:Number(anime.idMal)||0,title:name}];
+  return["Season "+(k+1),count?count+" episodes":"Episode count unavailable",0,k+1,{id:Number(anime.id)||0,malId:Number(anime.idMal)||0,title:name}];
  });
  var baseIndex=ANI_SEASONS.findIndex(function(anime){
   return (WATCH_ANILIST_ID&&Number(anime.id)===WATCH_ANILIST_ID)||
